@@ -114,6 +114,36 @@ pub fn page_of_line(starts: &[usize], line: usize) -> usize {
     page
 }
 
+/// カーソルの行から、プレビューで出すファイルと、そのファイルの中での位置（0.0〜1.0）を返す。
+/// 各出力ファイルの開始行（src_lines）から引くので、改ページのない章でも、見出しで分かれた
+/// 別のファイルへ移れる。位置は、そのファイルの始まりから次のファイルの始まりまでを行で割る。
+/// src_lines が空のとき（古い作りの本）は、従来の頁単位の対応に切り替える。
+/// line・total_lines ともに行番号（1 から）。
+pub fn preview_target(src_lines: &IndexMap<String, usize>, src_pages: &IndexMap<String, usize>, starts: &[usize], total_lines: usize, line: usize) -> Option<(String, f64)> {
+    if !src_lines.is_empty() {
+        let mut files: Vec<(&String, usize)> = src_lines.iter().map(|(f, l)| (f, *l)).collect();
+        files.sort_by_key(|(_, l)| *l);
+        let mut cur: Option<(&String, usize)> = None;
+        let mut next: Option<usize> = None;
+        for (f, l) in &files {
+            if *l <= line { cur = Some((f, *l)); } else { next = Some(*l); break; }
+        }
+        if let Some((file, start)) = cur {
+            let end = next.unwrap_or(total_lines + 1);
+            let span = end.saturating_sub(start).max(1) as f64;
+            let frac = ((line.saturating_sub(start)) as f64 / span).clamp(0.0, 1.0);
+            return Some((file.clone(), frac));
+        }
+    }
+    let page = page_of_line(starts, line);
+    let file = file_for_page(src_pages, page)?;
+    let start = starts.get(page).copied().unwrap_or(1);
+    let end = starts.get(page + 1).copied().unwrap_or(total_lines + 1);
+    let span = end.saturating_sub(start).max(1) as f64;
+    let frac = ((line.saturating_sub(start)) as f64 / span).clamp(0.0, 1.0);
+    Some((file, frac))
+}
+
 /// その頁から作った出力ファイル。なければ前の頁のもの
 pub fn file_for_page(src_pages: &IndexMap<String, usize>, page: usize) -> Option<String> {
     let mut names: Vec<&String> = src_pages.keys().collect();

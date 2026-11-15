@@ -118,6 +118,13 @@ impl Converter {
         Ok(to_js(&m))
     }
 
+    /// 出力ファイル → 元のテキストの何行目（1 から）から始まるか
+    pub fn src_lines(&self) -> Result<JsValue, JsValue> {
+        let b = self.book()?;
+        let m: std::collections::BTreeMap<&str, usize> = b.src_lines.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+        Ok(to_js(&m))
+    }
+
     /// 警告の場所（行, 列の始め, 列の終わり。列は UTF-16）。分からなければ undefined
     pub fn locate(&self, text: &str, file: &str, message: &str) -> Result<Option<Vec<u32>>, JsValue> {
         let b = self.book()?;
@@ -127,6 +134,15 @@ impl Converter {
     /// その頁から作った出力ファイル
     pub fn file_for_page(&self, page: usize) -> Result<Option<String>, JsValue> {
         Ok(editops::file_for_page(&self.book()?.src_pages, page))
+    }
+
+    /// カーソルの行から、プレビューで出すファイルと、そのファイルの中での位置（0.0〜1.0）。
+    /// [ファイル名, 位置] か、まだ変換していなければ null
+    pub fn preview_target(&self, text: &str, line: usize) -> Result<JsValue, JsValue> {
+        let starts = editops::page_start_lines(text);
+        let total = text.split('\n').count();
+        let b = self.book()?;
+        Ok(to_js(&editops::preview_target(&b.src_lines, &b.src_pages, &starts, total, line)))
     }
 
     /// EPUB のバイト列

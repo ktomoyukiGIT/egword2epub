@@ -70,6 +70,9 @@ function updateSettingsBar() {
   $('cfg-clear').hidden = !config;
 }
 
+let lastPreviewFile = '';
+let lastPreviewFrac = -1;
+
 function updatePosition() {
   const st = view.state;
   const line = st.doc.lineAt(st.selection.main.head).number;
@@ -77,8 +80,16 @@ function updatePosition() {
   pageStarts.forEach((s, i) => { if (s <= line) page = i; });
   $('pos').textContent = `${line} 行　${page + 1}／${pageStarts.length} 頁　${encodingLabel}・${crlf ? 'CRLF' : 'LF'}`;
   if (built) {
-    const fn = conv.file_for_page(page) ?? preview.pages[0];
-    if (fn && fn !== preview.name) preview.show(fn);
+    // カーソルの行から出すファイルと、その頁の中での位置をとる。
+    // 同じファイルの中でも、クリックした場所へプレビューを動かす。
+    // 少しの動きでは動かさない（矢印キーで編集中にちらつかないように）
+    const target = conv.preview_target(text(), line) as [string, number] | null;
+    const fn = target?.[0] ?? conv.file_for_page(page) ?? preview.pages[0];
+    const frac = target?.[1] ?? 0;
+    if (fn && (fn !== lastPreviewFile || fn !== preview.name || Math.abs(frac - lastPreviewFrac) > 0.05)) {
+      lastPreviewFile = fn; lastPreviewFrac = frac;
+      preview.show(fn, '', frac);
+    }
   }
 }
 
@@ -144,6 +155,7 @@ function convert(): boolean {
   problems = rows;
   renderProblems();
   setStatus(problems.length ? `問題 ${problems.length} 件` : '問題は見つかりませんでした');
+  lastPreviewFile = ''; lastPreviewFrac = -1;   // 作り直したら、カーソルの位置へ動かし直す
   preview.setBook({ files: conv.files(), css: conv.css() });
   updatePosition();
   return true;

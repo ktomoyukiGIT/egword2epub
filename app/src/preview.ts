@@ -11,6 +11,7 @@ export class Preview {
   private book: PreviewBook | null = null;
   private urls = new Map<string, string>();        // 画像の名前 → blob の URL
   private current = '';
+  private pendingFraction: number | null = null;   // 描き直しのあとに動かす位置（0.0〜1.0）
   index = 0;
   onNavigate: () => void = () => {};
 
@@ -36,17 +37,38 @@ export class Preview {
     this.render(true);
   }
 
-  show(name: string, anchor = '') {
+  show(name: string, anchor = '', fraction?: number) {
     const i = this.pages.indexOf(name);
     if (i < 0) return;
     const same = i === this.index && this.current === name;
     this.index = i;
-    if (!same) this.render(false, anchor); else if (anchor) this.scrollTo(anchor);
+    // 位置が付いていれば、読み込みが終わってからもそこへ動く。注への移動など、位置なしのときは残さない
+    this.pendingFraction = fraction !== undefined ? fraction : null;
+    if (!same) this.render(false, anchor);
+    else if (anchor) this.scrollTo(anchor);
+    else if (fraction !== undefined) this.scrollToFraction(fraction);
+  }
+
+  /** 頁の中での位置（0.0〜1.0）へ動く。段落の数で割り、近い段落を中央に出す。
+      描き直しの途中なら、読み込みが終わったときに、もう一度同じ位置へ動く */
+  scrollToFraction(frac: number) {
+    this.pendingFraction = frac;
+    this.applyFraction(frac);
+  }
+
+  /** いま出ている文書の中で、位置に近い段落へ動く。読み込み直後の文書にも使える */
+  private applyFraction(frac: number) {
+    const doc = this.frame.contentDocument;
+    if (!doc || !doc.body) return;
+    const els = doc.querySelectorAll('p, h1, h2, h3, h4, figure, div.sep');
+    if (!els.length) return;
+    const i = Math.min(els.length - 1, Math.max(0, Math.floor(frac * els.length)));
+    (els[i] as Element).scrollIntoView({ block: 'center', inline: 'center' });
   }
 
   step(d: number) {
     const i = this.index + d;
-    if (i >= 0 && i < this.pages.length) { this.index = i; this.render(false); }
+    if (i >= 0 && i < this.pages.length) { this.index = i; this.pendingFraction = null; this.render(false); }
   }
 
   showMessage(text: string) {
@@ -79,7 +101,12 @@ export class Preview {
     this.frame.onload = () => {
       const doc = this.frame.contentDocument;
       if (!doc) return;
-      if (pos) this.frame.contentWindow!.scrollTo(pos[0], pos[1]);
+      if (this.pendingFraction !== null) {
+        const f = this.pendingFraction;
+        this.pendingFraction = null;
+        this.applyFraction(f);
+      }
+      else if (pos) this.frame.contentWindow!.scrollTo(pos[0], pos[1]);
       else if (anchor) this.scrollTo(anchor);
       // 頁の中のリンク：ほかの頁ならプレビューの中で移り、外のリンクはブラウザで開く
       doc.addEventListener('click', (e) => {
@@ -99,6 +126,7 @@ export class Preview {
   }
 
   private scrollTo(id: string) {
+    this.pendingFraction = null;
     const doc = this.frame.contentDocument;
     const t = doc?.getElementById(id);
     if (t) t.scrollIntoView({ block: 'center', inline: 'center' });

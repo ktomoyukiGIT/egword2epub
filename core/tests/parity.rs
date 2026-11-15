@@ -239,6 +239,16 @@ fn editops() {
     let starts = page_start_lines(text);
     assert_eq!(starts, vec![1, 2, 5]);
     let src: indexmap::IndexMap<String, usize> = [("p001.xhtml", 0), ("p002.xhtml", 1), ("p003.xhtml", 2)].iter().map(|(a, b)| (a.to_string(), *b)).collect();
+    let empty: indexmap::IndexMap<String, usize> = indexmap::IndexMap::new();
+    // プレビューの同期：カーソルの行から、出すファイルと頁の中での位置を返す
+    assert_eq!(preview_target(&empty, &src, &starts, 7, 3), Some(("p002.xhtml".into(), 1.0 / 3.0)));
+    assert_eq!(preview_target(&empty, &src, &starts, 7, 5), Some(("p003.xhtml".into(), 0.0)));
+    // 改ページがなく、見出しで分かれた章でも、行から別のファイルへ移れる
+    let lines: indexmap::IndexMap<String, usize> = [("p001.xhtml", 1), ("p002.xhtml", 5)].iter().map(|(a, b)| (a.to_string(), *b)).collect();
+    assert_eq!(preview_target(&lines, &src, &starts, 7, 2), Some(("p001.xhtml".into(), 0.25)));
+    assert_eq!(preview_target(&lines, &src, &starts, 7, 6), Some(("p002.xhtml".into(), 1.0 / 3.0)));
+    // 空行は 1 行ぶんの空白として見える（height: 0 だと見えなくなる）
+    assert!(DEFAULT_CSS.contains("p.blank { block-size: 1.8em; }"));
     assert_eq!(locate_warning(text, &src, "p003.xhtml", "後置注記の対象「探す」が見つからない"), Some((6, 4, 6)));
     assert_eq!(locate_warning(text, &src, "images", "画像"), None);
     assert_eq!(file_for_page(&src, 2).as_deref(), Some("p003.xhtml"));

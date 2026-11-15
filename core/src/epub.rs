@@ -188,6 +188,7 @@ pub struct Book {
     pub images: Vec<String>,
     pub cover: Option<String>,
     pub src_pages: indexmap::IndexMap<String, usize>,
+    pub src_lines: indexmap::IndexMap<String, usize>,
     pub encoding: String,
 }
 
@@ -206,7 +207,7 @@ pub fn assemble(ctx: &mut Context, mut files: Vec<OutputFile>, nav: Vec<NavItem>
         nav_xhtml: nav_xhtml(&nav), files, nav, opf,
         css: format!("{}{}", css, if ctx.horizontal { HORIZONTAL_CSS } else { "" }),
         warnings: ctx.warnings.clone(), images: ctx.images.clone(), cover: ctx.cover.clone(),
-        src_pages: ctx.src_pages.clone(), encoding: ctx.encoding.clone(),
+        src_pages: ctx.src_pages.clone(), src_lines: ctx.src_lines.clone(), encoding: ctx.encoding.clone(),
     }
 }
 

@@ -179,6 +179,7 @@ pub struct Context<'a> {
     pub toc_files: HashSet<String>,
     pub encoding: String,
     pub src_pages: indexmap::IndexMap<String, usize>,
+    pub src_lines: indexmap::IndexMap<String, usize>,
     pub token_re: Option<Rx>,
 }
 
@@ -189,7 +190,7 @@ impl<'a> Context<'a> {
             periodicals: HashSet::new(), seen: HashMap::new(), cover: None, warnings: vec![], where_: String::new(),
             pos: 0, horizontal: false, autolink: ["url", "mail"].iter().map(|s| s.to_string()).collect(),
             headings: vec![], toc_files: HashSet::new(), encoding: "utf-8".into(),
-            src_pages: indexmap::IndexMap::new(), token_re: None,
+            src_pages: indexmap::IndexMap::new(), src_lines: indexmap::IndexMap::new(), token_re: None,
         }
     }
 

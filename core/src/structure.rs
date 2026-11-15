@@ -3,6 +3,7 @@
 use crate::basics::*;
 use crate::blocks::*;
 use crate::context::*;
+use crate::editops::page_start_lines;
 use crate::epub::colophon_html;
 use crate::inline::RenderPos;
 use crate::notes::*;
@@ -19,11 +20,13 @@ struct PageEntry {
     title: String,
     lead: usize,
     chapter: String,
+    /// 元のテキストの何行目（1 から）から始まるか。プレビューで、行から出すファイルを引くのに使う
+    line: usize,
 }
 
 impl PageEntry {
     fn new(kind: &'static str, text: String, fn_: String) -> Self {
-        PageEntry { kind, text, fn_, img: None, title: String::new(), lead: 0, chapter: String::new() }
+        PageEntry { kind, text, fn_, img: None, title: String::new(), lead: 0, chapter: String::new(), line: 0 }
     }
 }
 
@@ -56,16 +59,19 @@ fn starts_chapter(s: &str, split_level: Option<i64>) -> bool {
     false
 }
 
-/// 一頁を、章の始まりの行の前で切る（頁の初めなら切らない）
-fn segments(text: &str, split_level: Option<i64>) -> Vec<String> {
+/// 一頁を、章の始まりの行の前で切る（頁の初めなら切らない）。
+/// (頁の中での行のずれ, その部分) の並びを返す。行のずれは、章の始まりの行が頁の何行目か分かるように付ける
+fn segments(text: &str, split_level: Option<i64>) -> Vec<(usize, String)> {
     let mut segs: Vec<Vec<&str>> = vec![vec![]];
-    for l in text.split('\n') {
+    let mut offs: Vec<usize> = vec![0];
+    for (i, l) in text.split('\n').enumerate() {
         if starts_chapter(py_strip(l), split_level) && segs.last().unwrap().iter().any(|x| !py_strip(x).is_empty()) {
             segs.push(vec![]);
+            offs.push(i);
         }
         segs.last_mut().unwrap().push(l);
     }
-    segs.into_iter().map(|s| s.join("\n")).collect()
+    segs.into_iter().zip(offs).map(|(s, o)| (o, s.join("\n"))).collect()
 }
 
 struct Planner<'o> {
@@ -111,7 +117,7 @@ impl<'o> Planner<'o> {
         leaf
     }
 
-    fn opener(&mut self, ctx: &mut Context, img: &str, path: Option<&str>, raw_rest: &str) {
+    fn opener(&mut self, ctx: &mut Context, img: &str, path: Option<&str>, raw_rest: &str, line: usize) {
         if !ctx.images_src.exists(img) {
             ctx.where_ = self.next_fn();
             ctx.missing.push(img.into());
@@ -123,12 +129,14 @@ impl<'o> Planner<'o> {
         let mut e = PageEntry::new("opener", String::new(), fn_);
         e.img = Some(img.into());
         e.title = title;
+        e.line = line;
         self.plan.push(e);
         self.chapter_started = true;
-        if !py_strip(raw_rest).is_empty() { self.text(ctx, raw_rest, true); }
+        // 章扉の次の行から本文が始まる
+        if !py_strip(raw_rest).is_empty() { self.text(ctx, raw_rest, true, line + 1); }
     }
 
-    fn text(&mut self, ctx: &mut Context, raw: &str, after_opener: bool) {
+    fn text(&mut self, ctx: &mut Context, raw: &str, after_opener: bool, line: usize) {
         let after_opener = after_opener || self.plan.last().map(|e| e.kind == "opener").unwrap_or(false);
         let s = strip_chars(raw, "\n");
         let mut lines: Vec<&str> = Vec::new();
@@ -162,16 +170,19 @@ impl<'o> Planner<'o> {
             e.title = declared;
             e.lead = lead;
             e.chapter = self.chapter.clone();
+            e.line = line;
             self.plan.push(e);
         }
         if let Some(n) = notes {
             let mut e = PageEntry::new("notes", n, self.next_fn());
             e.chapter = self.chapter.clone();
+            // 注は本文の末尾に付く。位置は本文の行数ぶん後ろとする
+            e.line = line + body.split('\n').count();
             self.plan.push(e);
         }
     }
 
-    fn page(&mut self, ctx: &mut Context, p: &str) {
+    fn page(&mut self, ctx: &mut Context, p: &str, page_start_line: usize) {
         let s = strip_chars(p, "\n");
         if py_strip(s).is_empty() { return; }
         if let Some(m) = FIG_RE.fullmatch(py_strip(s)) {
@@ -184,20 +195,22 @@ impl<'o> Planner<'o> {
             if let Some(cre) = &self.chapter_image_re {
                 if let Some(mm) = cre.fullmatch(&name) {
                     let n = if mm.len() > 1 { num(g(&mm, 1).unwrap_or("")) } else { self.plan.len() as i64 + 1 };
-                    self.opener(ctx, &name, Some(&format!("第{}章", n)), "");
+                    self.opener(ctx, &name, Some(&format!("第{}章", n)), "", page_start_line);
                     return;
                 }
             }
         }
-        for seg in segments(p, self.split_level) {
+        for (off, seg) in segments(p, self.split_level) {
             let lines: Vec<&str> = seg.split('\n').collect();
             let Some(idx) = lines.iter().position(|l| !py_strip(l).is_empty()) else { continue };
+            // この部分の初めの行（中身のある行）の、元のテキストでの行番号
+            let line = page_start_line + off + idx;
             if let Some(mo) = OPENER_RE.fullmatch(py_strip(lines[idx])) {
                 let img = g(&mo, 1).unwrap().to_string();
                 let path = g(&mo, 2).map(|s| s.to_string());
-                self.opener(ctx, &img, path.as_deref(), &lines[idx + 1..].join("\n"));
+                self.opener(ctx, &img, path.as_deref(), &lines[idx + 1..].join("\n"), line);
             } else {
-                self.text(ctx, &seg, false);
+                self.text(ctx, &seg, false, line);
             }
         }
     }
@@ -283,10 +296,16 @@ pub fn build_pages(ctx: &mut Context, raw: &str, pages: &[&str], opts: &Table, f
     -> Result<(Vec<OutputFile>, Vec<NavItem>), ConvertError> {
     let split_level = levels_used(raw).into_iter().min();
     let mut pl = Planner::new(opts, split_level)?;
+    // 各頁の始まりの行（改ページの行そのもの）。頁の中身は、その次の行から始まる
+    let starts = page_start_lines(raw);
     for (i, p) in pages.iter().enumerate() {
         let n = pl.plan.len();
-        pl.page(ctx, p);
-        for e in &pl.plan[n..] { ctx.src_pages.insert(e.fn_.clone(), i); }
+        let page_start_line = if i == 0 { 1 } else { starts.get(i).copied().unwrap_or(1) + 1 };
+        pl.page(ctx, p, page_start_line);
+        for e in &pl.plan[n..] {
+            ctx.src_pages.insert(e.fn_.clone(), i);
+            ctx.src_lines.insert(e.fn_.clone(), e.line);
+        }
     }
     let plan = pl.plan.clone();
 

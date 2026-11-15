@@ -2,7 +2,8 @@
 html { writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
 body { font-family: serif; line-height: 1.8; margin: 0; }
 p { margin: 0; text-align: justify; }
-p.blank { height: 0; }
+/* 空行：1行ぶんの空白にする（縦書きでは横方向、横書きでは縦方向）。height: 0 だと空行が見えなくなる */
+p.blank { block-size: 1.8em; }
 .tcy { text-combine-upright: all; -webkit-text-combine: horizontal; -epub-text-combine: horizontal; }
 .bold { font-weight: bold; }
 .bouten { text-emphasis-style: sesame; -webkit-text-emphasis-style: sesame; -epub-text-emphasis-style: sesame; }
