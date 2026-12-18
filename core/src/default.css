@@ -73,3 +73,14 @@ h4.ko-midashi { font-size: 1.05em; margin-left: 1em; }
   p.chi-line { display: flow-root; }
   p.chi-line .chi-end { float: right; }
 }
+/* 左のルビ（［＃「X」の左に「Y」のルビ］）。縦書きでは左、横書きでは下に。注記（［＃「X」に「ママ」の注記］）は小さめに */
+.lruby rt { ruby-position: under; -webkit-ruby-position: after; -epub-ruby-position: under; }
+.chuki rt { font-size: 0.45em; }
+/* 罫囲み（文字は［＃「X」は罫囲み］、範囲は［＃ここから罫囲み］…［＃ここで罫囲み終わり］） */
+span.kakomi { border: 1px solid currentColor; padding: 0 0.1em; }
+div.kakomi { border: 1px solid currentColor; padding: 0.5em; margin: 0.5em 1em; }
+/* 地付き揃え（［＃ここから地付き揃え］）：まとまりを地に寄せ、中の行の頭は揃える。天は 2 字以上あける */
+div.chisoroe { text-align: end; text-indent: 0; margin-top: 2em; }
+div.chisoroe-in { display: inline-block; text-align: start; }
+/* 範囲のキャプションで、付ける図版がないもの */
+div.caption p { font-size: 0.85em; text-indent: 0; }

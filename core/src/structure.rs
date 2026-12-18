@@ -252,7 +252,16 @@ fn text_page(ctx: &mut Context, e: &PageEntry, pos: usize) -> (String, String) {
     let all: Vec<&str> = e.text.split('\n').collect();
     let center = all.iter().any(|l| py_strip(l) == "［＃ページの左右中央］");
     let lines: Vec<&str> = all.into_iter().filter(|l| py_strip(l) != "［＃ページの左右中央］").collect();
-    let only_fig = lines.iter().all(|l| FIG_RE.is_full(py_strip(l)) || py_strip(l).is_empty());
+    // 図版と、その説明（キャプションの範囲）だけの頁は、図版の頁にする
+    let mut in_cap = false;
+    let mut has_fig = false;
+    let only_fig = lines.iter().all(|l| {
+        let s = py_strip(l);
+        if s == "［＃ここからキャプション］" { in_cap = true; return true; }
+        if s == "［＃ここでキャプション終わり］" { in_cap = false; return true; }
+        if FIG_RE.is_full(s) { has_fig = true; return true; }
+        in_cap || s.is_empty() || (has_fig && s.starts_with("［＃キャプション］") && s.ends_with("［＃キャプション終わり］"))
+    });
     let owned: Vec<String> = lines.iter().map(|s| s.to_string()).collect();
     let mut body = lines_html(ctx, &owned, RenderPos { pos, mode: "body" });
     if e.lead > 0 { body = format!("{}{}", "<p class=\"blank\">　</p>".repeat(e.lead), body); }

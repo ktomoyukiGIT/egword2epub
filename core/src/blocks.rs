@@ -20,6 +20,10 @@ static SPEC_SPLIT: LazyLock<Rx> = LazyLock::new(|| Rx::new("[、,]"));
 static SPEC_FIRST: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("(?:天から)?{}字下げ", N)));
 static SPEC_WRAP: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("折り返して{}字下げ", N)));
 static SPEC_BOTTOM: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("地から{}字上げ", N)));
+static SPEC_WIDTH: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("{}字詰め", N)));
+/// 一行の行頭に置く、揃え・字詰めの注記（［＃左揃え］［＃２０字詰め］など）
+static MARK_ALIGN: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("［＃(左揃え|右揃え|両端揃え|地付き揃え|{}字詰め)］", N)));
+static CAPTION_LINE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃キャプション］(.*)［＃キャプション終わり］"));
 static MARK_COMBO: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃([^］「]*、[^］]*)］"));
 static MARK_ONE: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("［＃(地付き|地から{}字上げ|(?:天から)?{}字下げ)］", N, N)));
 static MARK_END: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃地付き］$"));
@@ -38,11 +42,18 @@ pub struct BlockSpec {
     pub size: Option<String>,
     pub end: bool,
     pub center: bool,
+    /// 字詰め（行の長さの上限、字）
+    pub width: Option<i64>,
+    /// 左揃え（start）・右揃え（end）・両端揃え（justify）
+    pub align: Option<String>,
+    /// 範囲をまとめて囲む箱の class（地付き揃え chisoroe・罫囲み kakomi）。範囲の始まりでだけ使う
+    pub group: Vec<String>,
 }
 
 impl BlockSpec {
     fn only_size(&self) -> bool {
         self.first.is_none() && self.wrap.is_none() && self.bottom.is_none() && !self.end && !self.center
+            && self.width.is_none() && self.align.is_none()
     }
     /// Python の dict.update に当たる（d に書いてあるものだけ上書き）
     fn update(&mut self, d: &BlockSpec) {
@@ -52,6 +63,9 @@ impl BlockSpec {
         if d.size.is_some() { self.size = d.size.clone(); }
         if d.end { self.end = true; }
         if d.center { self.center = true; }
+        if d.width.is_some() { self.width = d.width; }
+        if d.align.is_some() { self.align = d.align.clone(); }
+        for c in &d.group { if !self.group.contains(c) { self.group.push(c.clone()); } }
     }
 }
 
@@ -66,6 +80,11 @@ pub fn parse_block_spec(spec: &str, mut ctx: Option<&mut Context>) -> BlockSpec 
         if part == "改行天付き" { d.first = Some(0); continue; }
         if part == "地付き" { d.end = true; continue; }
         if part == "中央揃え" || part == "中央" { d.center = true; continue; }
+        if let Some(m) = SPEC_WIDTH.fullmatch(part) { d.width = Some(num(g(&m, 1).unwrap()).max(1)); continue; }
+        if let Some(a) = align_of(part) { d.align = Some(a.into()); continue; }
+        if part == "地付き揃え" { d.group.push("chisoroe".into()); continue; }
+        if part == "罫囲み" { d.group.push("kakomi".into()); continue; }
+        if part == "配置" { continue; }
         if let Some(c) = ctx.as_deref_mut() {
             c.warn(format!("注記の中の「{}」は読めないので無視した（［＃{}］）", part, spec));
         }
@@ -74,6 +93,11 @@ pub fn parse_block_spec(spec: &str, mut ctx: Option<&mut Context>) -> BlockSpec 
     // 字下げと組み合わせたもの（２字下げ、地から２字上げ）は字詰めの指定なので、地には寄せない
     if d.bottom.is_some() && d.first.is_none() && d.wrap.is_none() { d.end = true; }
     d
+}
+
+/// 左揃え・右揃え・両端揃え → text-align の値（縦書きでは左が天、右が地）
+fn align_of(part: &str) -> Option<&'static str> {
+    match part { "左揃え" => Some("start"), "右揃え" => Some("end"), "両端揃え" => Some("justify"), _ => None }
 }
 
 /// 範囲注記の入れ子
@@ -100,11 +124,19 @@ fn line_marks(line0: &str, block: &mut BlockSpec, ctx: &mut Context) -> String {
             line = line[i..].to_string();
             continue;
         }
+        if let Some(m) = MARK_ALIGN.match_(&line) {
+            let name = g(&m, 1).unwrap();
+            if let Some(a) = align_of(name) { block.align = Some(a.into()); }
+            else if name == "地付き揃え" { block.end = true; }
+            else if let Some(n) = g(&m, 2) { block.width = Some(num(n).max(1)); }
+            line = line[end(&m)..].to_string();
+            continue;
+        }
         if let Some(mc) = MARK_COMBO.match_(&line) {
             let spec = g(&mc, 1).unwrap().to_string();
             if !spec.starts_with("ここ") {
                 let d = parse_block_spec(&spec, Some(ctx));
-                if d.bottom.is_some() || d.end { block.end = true; }
+                if d.bottom.is_some() || d.end || d.group.iter().any(|c| c == "chisoroe") { block.end = true; }
                 block.update(&d);
                 line = line[end(&mc)..].to_string();
                 continue;
@@ -143,10 +175,12 @@ pub fn parse_para(ctx: &mut Context, line0: &str, block0: Option<&BlockSpec>, cl
     let mut st = String::new();
     let ti;
     if block.center { st.push_str("text-align:center;"); ti = 0; }
+    else if let Some(a) = &block.align { st.push_str(&format!("text-align:{};", a)); ti = 0; }
     else if block.end { st.push_str("text-align:end;"); ti = 0; }
     else { ti = (first - wrap) + lead; }
     if wrap != 0 { st.push_str(&format!("margin-top:{}em;", wrap)); }
     if let Some(b) = block.bottom { if b != 0 { st.push_str(&format!("margin-bottom:{}em;", b)); } }
+    if let Some(w) = block.width { st.push_str(&format!("max-height:{}em;", w)); }
     st.push_str(&format!("text-indent:{}em;", ti));
     let cls = [cls0, block.size.as_deref().unwrap_or("")].iter().filter(|c| !c.is_empty()).cloned().collect::<Vec<_>>().join(" ");
     // 文字列の末尾の地付き・字上げ：注記の後ろだけを地に寄せる（署名・日付など）
@@ -206,6 +240,40 @@ fn parse_heading(ctx: &mut Context, level: i64, line: &str, block: Option<&Block
     Block::Heading { level, nodes, style, anchor }
 }
 
+/// 範囲の箱（地付き揃え・罫囲み）を閉じて、外側に入れる
+fn close_group(root: &mut Vec<Block>, groups: &mut Vec<(Vec<String>, Vec<Block>)>) {
+    if let Some((cls, children)) = groups.pop() {
+        let d = Block::Div { cls: cls.join(" "), children };
+        match groups.last_mut() { Some((_, v)) => v.push(d), None => root.push(d) }
+    }
+}
+
+/// 複数行のキャプション（［＃ここからキャプション］…）を、直前の図版に付ける。
+/// 間が空行だけなら同じ図版の説明に。図版がなければ、説明の段落として置く
+fn attach_caption(ctx: &mut Context, target: &mut Vec<Block>, lines: &[String]) {
+    let mut k = target.len();
+    while k > 0 && matches!(target[k - 1], Block::Blank) { k -= 1; }
+    let fig = k > 0 && matches!(target[k - 1], Block::Figure { .. } | Block::Missing { .. });
+    if fig {
+        target.truncate(k);
+        let parsed: Vec<Vec<Node>> = lines.iter().map(|l| parse_inline(ctx, py_strip(l))).collect();
+        match &mut target[k - 1] {
+            Block::Figure { caption, .. } => caption.extend(parsed),
+            Block::Missing { caption, .. } => {
+                let joined = lines.iter().map(|l| py_strip(l)).collect::<Vec<_>>().join("／");
+                if !caption.is_empty() { caption.push('／'); }
+                caption.push_str(&joined);
+            }
+            _ => unreachable!(),
+        }
+        return;
+    }
+    let children: Vec<Block> = lines.iter().map(|l| {
+        if py_strip(l).is_empty() { Block::Blank } else { parse_para(ctx, py_strip(l), None, "") }
+    }).collect();
+    target.push(Block::Div { cls: "caption".into(), children });
+}
+
 /// 一頁ぶんの行を段落要素の並びに
 pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
     let mut a = 0;
@@ -217,12 +285,36 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
     let mut root: Vec<Block> = Vec::new();
     let mut yoko: Option<Vec<Block>> = None;
     let mut block: Option<BlockSpec> = None;
-    let mut stack: Vec<Option<BlockSpec>> = Vec::new();
+    // 範囲の注記の重なり。(外側の指定, この範囲で箱を開いたか)
+    let mut stack: Vec<(Option<BlockSpec>, bool)> = Vec::new();
+    // 開いている箱（地付き揃え・罫囲み）
+    let mut groups: Vec<(Vec<String>, Vec<Block>)> = Vec::new();
+    let mut caption: Option<Vec<String>> = None;
     let mut head_block: Option<i64> = None;
-    macro_rules! append { ($x:expr) => {{ let v = $x; match yoko.as_mut() { Some(y) => y.push(v), None => root.push(v) } }}; }
+    macro_rules! target { () => { match yoko.as_mut() { Some(y) => y, None => match groups.last_mut() { Some((_, v)) => v, None => &mut root } } }; }
+    macro_rules! append { ($x:expr) => {{ let v = $x; target!().push(v) }}; }
 
     for l in lines {
         let s = py_strip(l);
+        if s == "［＃ここからキャプション］" {
+            if caption.is_some() { ctx.warn("［＃ここからキャプション］が閉じないうちに、また［＃ここからキャプション］がある"); }
+            else { caption = Some(Vec::new()); }
+            continue;
+        }
+        if s == "［＃ここでキャプション終わり］" {
+            match caption.take() {
+                None => ctx.warn("［＃ここでキャプション終わり］に対応する［＃ここからキャプション］がない"),
+                Some(c) => { let t = target!(); attach_caption(ctx, t, &c); }
+            }
+            continue;
+        }
+        if let Some(c) = caption.as_mut() { c.push(l.clone()); continue; }
+        if let Some(m) = CAPTION_LINE.fullmatch(s) {
+            let one = vec![g(&m, 1).unwrap().to_string()];
+            let t = target!();
+            attach_caption(ctx, t, &one);
+            continue;
+        }
         if s == "［＃ここから横組み］" {
             if yoko.is_some() { ctx.warn("［＃ここから横組み］が閉じないうちに、また［＃ここから横組み］がある"); continue; }
             yoko = Some(Vec::new());
@@ -231,7 +323,7 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
         if s == "［＃ここで横組み終わり］" {
             match yoko.take() {
                 None => { ctx.warn("［＃ここで横組み終わり］に対応する［＃ここから横組み］がない"); }
-                Some(y) => root.push(Block::Div { cls: "yoko".into(), children: y }),
+                Some(y) => append!(Block::Div { cls: "yoko".into(), children: y }),
             }
             continue;
         }
@@ -243,15 +335,23 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
         }
         if s == TOC_LINE { append!(Block::TocMark); continue; }
         if let Some(m) = BLOCK_START_RE.fullmatch(s) {
-            let spec = parse_block_spec(g(&m, 1).unwrap(), Some(ctx));
+            let mut spec = parse_block_spec(g(&m, 1).unwrap(), Some(ctx));
+            let group = std::mem::take(&mut spec.group);
             let nb = nest_block(block.as_ref(), spec);
-            stack.push(block.take());
+            let opened = !group.is_empty() && yoko.is_none();
+            if opened { groups.push((group, Vec::new())); }
+            stack.push((block.take(), opened));
             block = Some(nb);
             continue;
         }
         if BLOCK_END_RE.is_full(s) {
-            if stack.is_empty() { ctx.warn(format!("{} に対応する［＃ここから…］がない", s)); }
-            block = stack.pop().flatten();
+            match stack.pop() {
+                None => { ctx.warn(format!("{} に対応する［＃ここから…］がない", s)); block = None; }
+                Some((outer, opened)) => {
+                    block = outer;
+                    if opened { close_group(&mut root, &mut groups); }
+                }
+            }
             continue;
         }
         if yoko.is_some() {
@@ -281,11 +381,18 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
         let p = parse_para(ctx, &line, block.as_ref(), "");
         append!(p);
     }
+    if let Some(c) = caption {
+        ctx.warn("［＃ここからキャプション］が頁の終わりまで閉じていない（頁の終わりで閉じた）");
+        let t = target!();
+        attach_caption(ctx, t, &c);
+    }
     if head_block.is_some() { ctx.warn("［＃ここから…見出し］が頁の終わりまで閉じていない"); }
     if let Some(y) = yoko {
-        root.push(Block::Div { cls: "yoko".into(), children: y });
+        let d = Block::Div { cls: "yoko".into(), children: y };
+        match groups.last_mut() { Some((_, v)) => v.push(d), None => root.push(d) }
         ctx.warn("［＃ここから横組み］が頁の終わりまで閉じていない（頁の終わりで閉じた）");
     }
+    while !groups.is_empty() { close_group(&mut root, &mut groups); }
     if !stack.is_empty() { ctx.warn(format!("［＃ここから…］が{}つ、頁の終わりまで閉じていない", stack.len())); }
     root
 }
@@ -293,7 +400,9 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
 // ---------------------------------------------------------------- 生成
 
 fn style(ctx: &Context, s: &str) -> String {
-    if ctx.horizontal { s.replace("margin-top:", "margin-left:").replace("margin-bottom:", "margin-right:") } else { s.to_string() }
+    if ctx.horizontal {
+        s.replace("margin-top:", "margin-left:").replace("margin-bottom:", "margin-right:").replace("max-height:", "max-width:")
+    } else { s.to_string() }
 }
 
 pub fn render_block(ctx: &mut Context, b: &Block, rp: RenderPos) -> String {
@@ -326,8 +435,12 @@ pub fn render_block(ctx: &mut Context, b: &Block, rp: RenderPos) -> String {
             format!("<p style=\"{}{}text-indent:{}em;\">{}</p>", a, r, indent, render_inline(ctx, nodes, rp))
         }
         Block::Div { cls, children } => {
+            // 地付き揃え：まとまりを地に寄せ、中の行の頭は揃える（内側の箱の長さは、いちばん長い行に合う）
+            let inner = cls.split(' ').any(|c| c == "chisoroe");
             let mut parts = vec![format!("<div class=\"{}\">", cls)];
+            if inner { parts.push("<div class=\"chisoroe-in\">".into()); }
             for c in children { parts.push(render_block(ctx, c, rp)); }
+            if inner { parts.push("</div>".into()); }
             parts.push("</div>".into());
             parts.join("\n")
         }

@@ -11,6 +11,10 @@ static URL_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("(https?://[A-Za-z0-9\\-.
 static MAIL_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("(?<![\\w.@/])([A-Za-z0-9._%+\\-]+@[A-Za-z0-9\\-]+(?:\\.[A-Za-z0-9\\-]+)+)"));
 static XH_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("((?:Ｘ|X)\\s*[：:]\\s*)@([A-Za-z0-9_]{1,15})"));
 static POSTFIX_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」[はに](.+)"));
+/// ［＃「X」に「Y」のルビ］［＃「X」の左に「Y」のルビ］［＃「X」に「ママ」の注記］
+static NOTE_RUBY_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」(の左)?に「([^」]+)」の(ルビ|注記)"));
+/// 範囲を包んだ印（このあとルビに置き換える）
+const RUBY_MARK: &str = "\u{E002}";
 pub static SIZE_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new(SIZE_PATTERN));
 static GAIJI_UCS_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("U\\+([0-9A-Fa-f]{4,6})"));
 static TAG_SPLIT: LazyLock<Rx> = LazyLock::new(|| Rx::new("(<[^>]+>)"));
@@ -167,7 +171,35 @@ fn gaiji(ctx: &mut Context, body: &str) -> String {
     "〓".into()
 }
 
+/// Span(RUBY_MARK) をルビに置き換える（左のルビは lruby で包む）
+fn mark_to_ruby(nodes: Vec<Node>, rt: &str, left: bool, cls: &str) -> Vec<Node> {
+    nodes.into_iter().map(|n| match n {
+        Node::Span(c, ch) if c == RUBY_MARK => {
+            let r = Node::Ruby(ch, rt.to_string());
+            let mut classes = vec![];
+            if left { classes.push("lruby"); }
+            if !cls.is_empty() { classes.push(cls); }
+            if classes.is_empty() { r } else { Node::Span(classes.join(" "), vec![r]) }
+        }
+        Node::Span(c, ch) => Node::Span(c, mark_to_ruby(ch, rt, left, cls)),
+        Node::Ruby(b, t) => Node::Ruby(mark_to_ruby(b, rt, left, cls), t),
+        other => other,
+    }).collect()
+}
+
 fn annotation(ctx: &mut Context, mut nodes: Vec<Node>, body: &str) -> Vec<Node> {
+    if let Some(m) = NOTE_RUBY_RE.fullmatch(body) {
+        let target = g(&m, 1).unwrap();
+        let left = g(&m, 2).is_some();
+        let rt = g(&m, 3).unwrap();
+        let cls = if g(&m, 4) == Some("注記") { "chuki" } else { "" };
+        if let Some(k) = plain(&nodes).rfind(target) {
+            let wrapped = wrap(&nodes, k, k + target.len(), RUBY_MARK);
+            return mark_to_ruby(wrapped, rt, left, cls);
+        }
+        ctx.warn(format!("後置注記の対象「{}」が、注記より前の同じ行に見つからない", target));
+        return nodes;
+    }
     if let Some(pm) = POSTFIX_RE.fullmatch(body) {
         if let Some(cls) = decoration_class(g(&pm, 2).unwrap()) {
             let target = g(&pm, 1).unwrap();

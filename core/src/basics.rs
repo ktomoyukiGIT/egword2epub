@@ -15,7 +15,7 @@ pub fn decoration(name: &str) -> Option<&'static str> {
     Some(match name {
         "傍点" => "bouten", "白ゴマ傍点" => "bouten-wsesame", "丸傍点" => "bouten-circle", "白丸傍点" => "bouten-wcircle",
         "傍線" => "bosen", "二重傍線" => "bosen-double", "鎖線" => "bosen-dotted", "破線" => "bosen-dashed",
-        "波線" => "bosen-wave", "太字" => "bold", "斜体" => "italic", "縦中横" => "tcy",
+        "波線" => "bosen-wave", "太字" => "bold", "斜体" => "italic", "縦中横" => "tcy", "罫囲み" => "kakomi",
         _ => return None,
     })
 }

@@ -82,3 +82,50 @@ fn explicit_note_problems_are_reported() {
     assert!(m.contains("注参照「none」の注の本文"), "{}", m);
     assert!(m.contains("閉じていない"), "{}", m);
 }
+
+#[test]
+fn chisoroe_width_and_haichi_end() {
+    let b = build("［＃ここから地付き揃え、２０字詰め］\n一行目\n二行目の長い行\n［＃ここで地付き揃え終わり］\n［＃ここから２字下げ、２０字詰め］\nあ\n［＃ここで配置終わり］\n［＃地付き揃え］署名\n");
+    let x = page(&b, "p001.xhtml");
+    assert!(x.contains("<div class=\"chisoroe\">\n<div class=\"chisoroe-in\">\n<p style=\"max-height:20em;text-indent:0em;\">一行目</p>"), "{}", x);
+    assert!(x.contains("<p style=\"margin-top:2em;max-height:20em;text-indent:0em;\">あ</p>"), "{}", x);
+    assert!(x.contains("<p style=\"text-align:end;text-indent:0em;\">署名</p>"), "{}", x);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn left_right_justify() {
+    let b = build("［＃左揃え］上\n［＃右揃え］下\n［＃ここから両端揃え］\n両端\n［＃ここで両端揃え終わり］\n");
+    let x = page(&b, "p001.xhtml");
+    assert!(x.contains("<p style=\"text-align:start;text-indent:0em;\">上</p>"), "{}", x);
+    assert!(x.contains("<p style=\"text-align:end;text-indent:0em;\">下</p>"), "{}", x);
+    assert!(x.contains("<p style=\"text-align:justify;text-indent:0em;\">両端</p>"), "{}", x);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn left_ruby_mama_and_kakomi() {
+    let b = build("青空［＃「青空」の左に「あおぞら」のルビ］と誤字［＃「誤字」に「ママ」の注記］と枠［＃「枠」は罫囲み］\n［＃ここから罫囲み］\n囲む\n［＃ここで罫囲み終わり］\n");
+    let x = page(&b, "p001.xhtml");
+    assert!(x.contains("<span class=\"lruby\"><ruby>青空<rt>あおぞら</rt></ruby></span>"), "{}", x);
+    assert!(x.contains("<span class=\"chuki\"><ruby>誤字<rt>ママ</rt></ruby></span>"), "{}", x);
+    assert!(x.contains("<span class=\"kakomi\">枠</span>"), "{}", x);
+    assert!(x.contains("<div class=\"kakomi\">\n<p style=\"text-indent:0em;\">囲む</p>\n</div>"), "{}", x);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn multiline_caption_joins_the_figure() {
+    let b = build_with("本文\n［＃図（a.png）入る］\n\n［＃ここからキャプション］\n一行目の説明\n二行目\n［＃ここでキャプション終わり］\n続き\n［＃ここからキャプション］\n図のない説明\n［＃ここでキャプション終わり］\n", "", &["a.png"]);
+    let x = page(&b, "p001.xhtml");
+    assert!(x.contains("<figcaption>一行目の説明<br/>二行目</figcaption>"), "{}", x);
+    assert!(x.contains("<div class=\"caption\">\n<p style=\"text-indent:0em;\">図のない説明</p>\n</div>"), "{}", x);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn figure_page_with_caption_range_stays_a_figure_page() {
+    let b = build_with("［＃図（a.png）入る］\n［＃ここからキャプション］\n説明\n［＃ここでキャプション終わり］\n", "", &["a.png"]);
+    let x = page(&b, "p001.xhtml");
+    assert!(x.contains("<body class=\"figpage\">") && x.contains("<figcaption>説明</figcaption>"), "{}", x);
+}

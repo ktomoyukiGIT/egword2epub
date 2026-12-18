@@ -65,6 +65,8 @@ h2.o-midashi, h3.naka-midashi, h4.ko-midashi { margin-left: 0; margin-top: 1em; 
 .tocpage p.toc2 { margin-top: 0; margin-left: 2em; }
 .tocpage p.toc3 { margin-top: 0; margin-left: 4em; }
 .yoko { margin: 1em 0; }
+div.chisoroe { margin-top: 0; margin-left: 2em; }
+div.kakomi { margin: 1em 0; }
 ";
 
 pub fn media_type(name: &str) -> Option<&'static str> {
