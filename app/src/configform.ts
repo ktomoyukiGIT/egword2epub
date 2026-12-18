@@ -28,6 +28,8 @@ export interface ConfigEditorHost {
   cssExists(name: string): Promise<boolean | null>;
   /** CSS を選ぶ。設定に書く名前を返す */
   pickCss?(): Promise<string | null>;
+  /** 画像を縮小画像から選ぶ。画像の名前を返す */
+  pickImage?(title: string): Promise<string | null>;
   /** 保存する。保存できたら、そのときの名前と場所 */
   save(text: string): Promise<{ name: string; path?: string } | null>;
 }
@@ -185,8 +187,11 @@ export function openConfigEditor(host: ConfigEditorHost): Promise<{ name: string
       flags[k] = c;
       old.append(el('label', { class: 'check cfg-flag' }, c, label));
     }
-    text('chapter_image', old, '章扉の画像名');
-    text('cover_image', old, '表紙の画像名', '正規表現（例 ch(\\d+)\\.jpg）。空なら使わない／既定のまま');
+    const regexOf = (n: string) => '^' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$';
+    const imgBtn = (key: 'chapter_image' | 'cover_image', title: string): [string, () => void] | undefined =>
+      host.pickImage ? ['選ぶ…', async () => { const n = await host.pickImage!(title); if (n) inputs[key].value = regexOf(n); }] : undefined;
+    text('chapter_image', old, '章扉の画像名', '正規表現。「選ぶ…」で画像を一枚決められる', imgBtn('chapter_image', '章扉の画像を選ぶ'));
+    text('cover_image', old, '表紙の画像名', '正規表現（例 ch(\\d+)\\.jpg）。空なら使わない／既定のまま', imgBtn('cover_image', '表紙の画像を選ぶ'));
     pl.append(old);
 
     // 奥付

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>プレビュー — Egword2EPUB</title>
+<link rel="stylesheet" href="app.css">
+<link rel="icon" href="icon.png">
+</head>
+<body class="pvwin">
+<div class="pv-head">
+  <button id="pv-next" class="small icon" title="次の頁（縦書きなので左へ。⌥←）">‹</button>
+  <button id="pv-prev" class="small icon" title="前の頁（⌥→）">›</button>
+  <span id="pv-name">プレビュー</span>
+  <span class="spacer"></span>
+  <span class="note">文字を押すと原稿のその場所へ</span>
+</div>
+<iframe id="preview" title="縦書きのプレビュー"></iframe>
+<script type="module" src="preview.js"></script>
+</body>
+</html>

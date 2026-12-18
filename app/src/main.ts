@@ -1,9 +1,12 @@
 // Egword2EPUB：原稿のエディタ・縦書きプレビュー・EPUB の書き出し（デスクトップとブラウザで同じ画面）
 import { EditorView } from '@codemirror/view';
-import { isolateHistory } from '@codemirror/commands';
-import { openSearchPanel } from '@codemirror/search';
+import { isolateHistory, redo, undo } from '@codemirror/commands';
+import { findNext, findPrevious, openSearchPanel, searchPanelOpen } from '@codemirror/search';
 import init, * as core from '../pkg/egword_wasm.js';
-import { ask, askIndentBlock, askNumber, askText, choose, message } from './dialogs';
+import { ask, askIndentBlock, askNumber, askText, choose, chooseImage, message } from './dialogs';
+import { Appearance, applyAppearance, loadAppearance, openAppearance } from './appearance';
+import { channel } from './channel';
+import { MenuEntry, showContextMenu } from './contextmenu';
 import { openConfigEditor } from './configform';
 import { createEditor, fontSize, fontTheme, resetDoc, setPageStarts } from './editor';
 import { Action, PALETTE } from './palette';
@@ -41,6 +44,14 @@ let convertTimer: number | undefined;
 let posTimer: number | undefined;
 let pageTimer: number | undefined;
 let draftTimer: number | undefined;
+let appearance: Appearance = loadAppearance(store.get('appearance'));
+let showOutline = store.get('sidebar') === 'outline';
+let outlineItems: [number, string, number][] = [];
+let trail = -1;                 // 問題の帯で、いま見ている問題（なければ -1）
+let followLockUntil = 0;        // プレビューを押して原稿へ移った直後は、プレビューを動かし直さない
+let pvWindow = false;           // プレビューを別の窓に出しているか
+let reader: Preview | null = null;
+const pvChannel = channel('main');
 
 const text = () => view.state.doc.toString();
 
@@ -80,7 +91,8 @@ function updatePosition() {
   let page = 0;
   pageStarts.forEach((s, i) => { if (s <= line) page = i; });
   $('pos').textContent = `${line} 行　${page + 1}／${pageStarts.length} 頁　${encodingLabel}・${crlf ? 'CRLF' : 'LF'}`;
-  if (built) {
+  highlightOutline(line);
+  if (built && Date.now() > followLockUntil) {
     // カーソルの行から出すファイルと、その頁の中での位置をとる。
     // 同じファイルの中でも、クリックした場所へプレビューを動かす。
     // 少しの動きでは動かさない（矢印キーで編集中にちらつかないように）
@@ -90,6 +102,7 @@ function updatePosition() {
     if (fn && (fn !== lastPreviewFile || fn !== preview.name || Math.abs(frac - lastPreviewFrac) > 0.05)) {
       lastPreviewFile = fn; lastPreviewFrac = frac;
       preview.show(fn, '', frac);
+      if (pvWindow) pvChannel.send({ type: 'show', data: { file: fn, frac } });
     }
   }
 }
@@ -110,12 +123,13 @@ function renderProblems() {
     td2.textContent = p.message;
     tr.append(td1, td2);
     tr.tabIndex = 0;
-    const go = () => { jumpTo(p); if (isNarrow()) showTab('edit'); };
+    const go = () => { showTrail(problems.indexOf(p)); if (isNarrow()) showTab('edit'); };
     tr.addEventListener('click', go);
     tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     tbody.appendChild(tr);
   }
   $('problems-count').textContent = problems.length ? `問題 ${problems.length} 件` : '問題なし';
+  if (trail >= 0) { if (problems.length) showTrail(Math.min(trail, problems.length - 1), false); else hideTrail(); }
   $('tab-problems').dataset.count = problems.length ? String(problems.length) : '';
 }
 
@@ -126,6 +140,190 @@ function jumpTo(p: Problem) {
   const from = p.end > p.start ? line.from + p.start : line.from;
   const to = p.end > p.start ? line.from + p.end : line.to;
   view.dispatch({ selection: { anchor: from, head: to }, scrollIntoView: true });
+  view.focus();
+}
+
+/** 問題の帯（tomBinder の trail）：「問題 3／12」と内容を出し、⌘G・⇧⌘G で次・前へ */
+function showTrail(i: number, jump = true) {
+  if (!problems.length) { hideTrail(); return; }
+  trail = (i + problems.length) % problems.length;
+  const p = problems[trail];
+  $('trail-pos').textContent = `問題 ${trail + 1}／${problems.length}`;
+  $('trail-msg').textContent = (p.line ? `${p.line} 行：` : '') + p.message;
+  $('trail').hidden = false;
+  document.querySelectorAll('#problems-body tr').forEach((tr, k) => tr.classList.toggle('on', k === trail));
+  if (jump) jumpTo(p);
+}
+
+function hideTrail() {
+  trail = -1;
+  $('trail').hidden = true;
+  document.querySelectorAll('#problems-body tr.on').forEach((tr) => tr.classList.remove('on'));
+}
+
+/** 次（d=1）・前（d=-1）の問題へ。帯がなければ、カーソルの位置から探す */
+function stepProblem(d: number) {
+  if (!problems.length) { convert(); if (!problems.length) { setStatus('問題は見つかりませんでした'); return; } }
+  const sel = view.state.selection.main;
+  if (trail >= 0 && trail < problems.length) {
+    const p = problems[trail];
+    const line = p.line ? view.state.doc.line(Math.min(p.line, view.state.doc.lines)) : null;
+    if (line && view.state.doc.lineAt(sel.head).number === line.number) { showTrail(trail + d); return; }
+  }
+  const cur = view.state.doc.lineAt(sel.head);
+  const col = sel.head - cur.from;
+  const key = (p: Problem) => (p.line ?? 1e9) * 1e5 + p.start;
+  const here = cur.number * 1e5 + col;
+  const located = problems.map((p, i) => [key(p), i] as [number, number]);
+  const hit = d > 0 ? located.find(([k]) => k > here) : [...located].reverse().find(([k]) => k < here);
+  showTrail(hit ? hit[1] : d > 0 ? 0 : problems.length - 1);
+}
+
+// ================================================================ 目次の横欄
+
+function refreshOutline() {
+  outlineItems = core.outline(text()) as [number, string, number][];
+  const box = $('outline-list');
+  box.textContent = '';
+  if (!outlineItems.length) {
+    box.appendChild(Object.assign(document.createElement('p'), { className: 'empty', textContent: '章や見出しがまだありません。［＃章：題名］や見出しの注記を入れると、ここに並びます。' }));
+    return;
+  }
+  for (const [lv, title, line] of outlineItems) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `ol ol${lv}`;
+    b.textContent = title;
+    b.title = `${line} 行`;
+    b.dataset.line = String(line);
+    b.addEventListener('click', () => {
+      const l = view.state.doc.line(Math.min(line, view.state.doc.lines));
+      view.dispatch({ selection: { anchor: l.from }, effects: EditorView.scrollIntoView(l.from, { y: 'start', yMargin: 40 }) });
+      view.focus();
+      if (isNarrow()) showTab('edit');
+    });
+    box.appendChild(b);
+  }
+  highlightOutline(view.state.doc.lineAt(view.state.selection.main.head).number);
+}
+
+function highlightOutline(line: number) {
+  if (!showOutline) return;
+  let cur: Element | null = null;
+  $('outline-list').querySelectorAll<HTMLElement>('button.ol').forEach((b) => {
+    b.classList.remove('on');
+    if (parseInt(b.dataset.line!, 10) <= line) cur = b;
+  });
+  (cur as HTMLElement | null)?.classList.add('on');
+}
+
+function setSidebar(outline: boolean) {
+  showOutline = outline;
+  store.set('sidebar', outline ? 'outline' : 'palette');
+  $('side-pal').classList.toggle('on', !outline);
+  $('side-ol').classList.toggle('on', outline);
+  $('palette-list').hidden = outline;
+  $('palette-hint').hidden = outline;
+  $('outline-list').hidden = !outline;
+  if (outline) refreshOutline();
+  installMenu();
+}
+
+// ================================================================ プレビューから原稿へ
+
+/** プレビューで押した文字を原稿の中で探し、カーソルを移す */
+function gotoSource(file: string, needle: string) {
+  if (!built) return;
+  const starts = conv.src_lines() as Record<string, number>;
+  const from = starts[file];
+  if (!from) return;
+  const later = Object.values(starts).filter((l) => l > from);
+  const to = later.length ? Math.min(...later) : view.state.doc.lines + 1;
+  const hit = core.source_position(text(), from, to, needle);
+  if (!hit) { setStatus('原稿の中で、押した文字が見つかりませんでした'); return; }
+  const line = view.state.doc.line(Math.min(hit[0], view.state.doc.lines));
+  const pos = Math.min(line.from + hit[1], line.to);
+  followLockUntil = Date.now() + 600;
+  view.dispatch({ selection: { anchor: pos }, effects: EditorView.scrollIntoView(pos, { y: 'center' }) });
+  view.focus();
+  if (isNarrow()) showTab('edit');
+}
+
+// ================================================================ プレビューを別の窓に
+
+function sendImagesToWindow() {
+  if (!pvWindow) return;
+  if (images?.path) pvChannel.send({ type: 'images', data: { dir: images.path } });
+  else pvChannel.send({ type: 'images', data: { entries: images ? Array.from(images.files) : [] } });
+}
+
+function sendBookToWindow() {
+  if (!pvWindow || !built) return;
+  pvChannel.send({ type: 'book', data: { files: conv.files(), css: conv.css() } });
+  if (lastPreviewFile) pvChannel.send({ type: 'show', data: { file: lastPreviewFile, frac: Math.max(0, lastPreviewFrac) } });
+}
+
+function setPreviewDetached(on: boolean) {
+  pvWindow = on;
+  document.body.classList.toggle('pv-detached', on);
+  installMenu();
+}
+
+async function togglePreviewWindow() {
+  if (pvWindow) { pvChannel.send({ type: 'close' }); setPreviewDetached(false); return; }
+  if (platform.kind === 'desktop') {
+    try { await (window as any).__TAURI__.core.invoke('open_preview_window'); } catch (e) { await message('窓を開けませんでした', String(e)); }
+  } else if (!window.open('preview.html', 'egword-preview', 'popup,width=560,height=780')) {
+    await message('窓を開けませんでした', 'ブラウザがポップアップを止めたかもしれません。このページのポップアップを許してください。');
+  }
+}
+
+pvChannel.listen((m) => {
+  if (m.type === 'ready') { setPreviewDetached(true); sendImagesToWindow(); sendBookToWindow(); pvChannel.send({ type: 'zoom', data: appearance.zoom }); }
+  else if (m.type === 'closed') setPreviewDetached(false);
+  else if (m.type === 'source') gotoSource(m.data.file, m.data.needle);
+});
+
+// ================================================================ 通し読み
+
+function openReader() {
+  if (!convert()) return;
+  const box = $('reader');
+  box.hidden = false;
+  if (!reader) {
+    reader = new Preview($<HTMLIFrameElement>('reader-frame'));
+    reader.continuous = true;
+    reader.onSource = (file, needle) => { closeReader(); gotoSource(file, needle); };
+    reader.onNavigate = () => { $('reader-name').textContent = reader!.pages.length ? `${reader!.index + 1}／${reader!.pages.length}` : ''; };
+    $('reader-close').addEventListener('click', closeReader);
+    $('reader-toc').addEventListener('change', () => {
+      const v = ($('reader-toc') as HTMLSelectElement).value;
+      const [f, frag] = v.split('#');
+      reader!.show(f, frag || '');
+    });
+    box.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeReader(); });
+  }
+  reader.zoom = appearance.zoom;
+  if (images) reader.setImages(images.files);
+  reader.setBook({ files: conv.files(), css: conv.css() });
+  // 目次（nav）から章の一覧を作る
+  const sel = $('reader-toc') as HTMLSelectElement;
+  sel.textContent = '';
+  sel.append(new Option('章へ移る…', ''));
+  const nav = new DOMParser().parseFromString(conv.nav_xhtml(), 'text/html');
+  nav.querySelectorAll('nav#toc a').forEach((a) => {
+    const depth = a.closest('ol')?.parentElement?.closest('li') ? '　' : '';
+    sel.append(new Option(depth + (a.textContent || ''), a.getAttribute('href') || ''));
+  });
+  // カーソルのある所から読み始める
+  const line = view.state.doc.lineAt(view.state.selection.main.head).number;
+  const target = conv.preview_target(text(), line) as [string, number] | null;
+  if (target) reader.show(target[0], '', target[1]);
+  $('reader-close').focus();
+}
+
+function closeReader() {
+  $('reader').hidden = true;
   view.focus();
 }
 
@@ -164,6 +362,7 @@ function convert(): boolean {
   setStatus(problems.length ? `問題 ${problems.length} 件` : '問題は見つかりませんでした');
   lastPreviewFile = ''; lastPreviewFrac = -1;   // 作り直したら、カーソルの位置へ動かし直す
   preview.setBook({ files: conv.files(), css: conv.css() });
+  sendBookToWindow();
   updatePosition();
   return true;
 }
@@ -267,8 +466,9 @@ async function loadText(f: TextFile) {
   }
   updateSettingsBar();
   refreshPageStarts();
-  problems = []; renderProblems();
+  problems = []; renderProblems(); hideTrail();
   convert();
+  if (showOutline) refreshOutline();
   view.focus();
 }
 
@@ -313,6 +513,8 @@ async function newFile() {
   resetDoc(view, '', fontPx);
   setDirty(false); updateTitle(); refreshPageStarts();
   problems = []; renderProblems(); built = false; preview.setBook(null);
+  if (pvWindow) pvChannel.send({ type: 'book', data: null });
+  if (showOutline) refreshOutline();
 }
 
 function setImages(set: ImageSet) {
@@ -320,6 +522,7 @@ function setImages(set: ImageSet) {
   conv.clear_images();
   for (const [n, b] of set.files) conv.add_image(n, b);
   preview.setImages(set.files);
+  sendImagesToWindow();
   updateSettingsBar();
 }
 
@@ -357,6 +560,7 @@ async function editConfigFile() {
       cur = r.config;
       return r.name;
     },
+    pickImage: async (title) => pickImageName(title),
     save: async (t) => {
       const saved = await platform.saveConfig(cur, t);
       if (!saved) return null;
@@ -441,7 +645,7 @@ async function pickImageName(title: string): Promise<string | null> {
     await message('画像がありません', '先に、上の欄で画像フォルダ（画像）を選んでください。');
     return null;
   }
-  return choose(title, names, `画像フォルダ：${images!.label}`);
+  return chooseImage(title, names.map((name) => ({ name, url: preview.imageUrl(name) })), `画像フォルダ：${images!.label}`);
 }
 
 async function perform(a: Action) {
@@ -589,6 +793,173 @@ async function perform(a: Action) {
   }
 }
 
+// ================================================================ 命令（メニュー・ショートカット・右クリックで共通）
+
+interface Command { label: string; run: () => unknown; key?: string; keys?: string[]; check?: () => boolean }
+
+const URL_DOCS = 'https://github.com/ktomoyukiGIT/egword2epub/blob/main/docs/annotations.md';
+const URL_HOME = 'https://github.com/ktomoyukiGIT/egword2epub#readme';
+const isWindows = /Win/.test(navigator.platform);
+const revealLabel = () => isMac ? 'Finder で表示' : isWindows ? 'エクスプローラーで表示' : 'テキストのフォルダを開く';
+const editorFocused = () => view.hasFocus;
+
+function quitApp() {
+  confirmDiscard().then((ok) => { if (ok) (window as any).__TAURI__.core.invoke('quit_app'); });
+}
+
+async function about() {
+  await message('Egword2EPUB', `バージョン ${core.version()}（${platform.kind === 'desktop' ? 'アプリ' : 'ブラウザ'}版）\n\n` +
+    'egword Universal 2 の書き出しテキストから、脚注・文末注つきの縦書き EPUB3 を作ります。\n注記の書き方は SoraEPUB・tomBinder と共通です。');
+}
+
+function toggleAuto() { autoPreview = !autoPreview; ($('pv-auto') as HTMLInputElement).checked = autoPreview; store.set('autoPreview', autoPreview ? 'on' : 'off'); installMenu(); }
+function toggleProof() { showProof = !showProof; ($('pb-proof') as HTMLInputElement).checked = showProof; store.set('proof', showProof ? 'on' : 'off'); convert(); installMenu(); }
+
+async function editAppearance() {
+  appearance = await openAppearance(appearance, (a) => { applyAppearance(a); preview.setZoom(a.zoom); if (pvWindow) pvChannel.send({ type: 'zoom', data: a.zoom }); });
+  store.set('appearance', JSON.stringify(appearance));
+}
+
+async function revealDoc() {
+  if (platform.kind !== 'desktop' || !doc?.path) { await message(revealLabel(), '保存したテキストを開いているときに使えます。'); return; }
+  (window as any).__TAURI__.core.invoke('reveal', { path: doc.path });
+}
+
+const COMMANDS: Record<string, Command> = {
+  'file.new': { label: '新規', run: newFile, key: platformKey('Mod-n') },
+  'file.open': { label: '開く…', run: openFile, key: 'Mod-o' },
+  'file.save': { label: '保存', run: () => save(), key: 'Mod-s' },
+  'file.saveAs': { label: '別名で保存…', run: () => save(true), key: 'Mod-Shift-s' },
+  'file.images': { label: '画像フォルダを選ぶ…', run: pickImages },
+  'file.config': { label: '設定ファイルを選ぶ…', run: pickConfig },
+  'file.editConfig': { label: '設定ファイルを編集…', run: editConfigFile },
+  'file.export': { label: 'EPUB を書き出す…', run: exportEpub, key: 'Mod-Shift-e' },
+  'file.reveal': { label: revealLabel(), run: revealDoc },
+  'file.quit': { label: '終了', run: quitApp },
+  'edit.undo': { label: '取り消す', run: () => { if (editorFocused() || !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)) undo(view); else document.execCommand('undo'); } },
+  'edit.redo': { label: 'やり直す', run: () => { if (editorFocused() || !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)) redo(view); else document.execCommand('redo'); } },
+  'edit.find': { label: '探す・置き換え…', run: () => openSearchPanel(view), key: 'Mod-f' },
+  'edit.ruby': { label: 'ルビ…', run: () => perform({ t: 'ruby' }), key: 'Mod-r' },
+  'view.check': { label: '調べる（問題の一覧を作り直す）', run: () => { convert(); if (isNarrow() && problems.length) showTab('problems'); }, key: 'Mod-k', keys: ['Mod-Shift-p'] },
+  'view.nextProblem': { label: '次の問題', run: () => (searchPanelOpen(view.state) ? findNext(view) : stepProblem(1)), key: 'Mod-g' },
+  'view.prevProblem': { label: '前の問題', run: () => (searchPanelOpen(view.state) ? findPrevious(view) : stepProblem(-1)), key: 'Mod-Shift-g' },
+  'view.outline': { label: '目次の横欄', run: () => setSidebar(!showOutline), check: () => showOutline, key: 'Mod-Shift-o' },
+  'view.auto': { label: 'プレビューを自動で更新', run: toggleAuto, check: () => autoPreview },
+  'view.proof': { label: '校正の指摘も出す', run: toggleProof, check: () => showProof },
+  'view.pvNext': { label: 'プレビューの次の頁', run: () => preview.step(1), key: 'Alt-ArrowLeft' },
+  'view.pvPrev': { label: 'プレビューの前の頁', run: () => preview.step(-1), key: 'Alt-ArrowRight' },
+  'view.pvWindow': { label: 'プレビューを別の窓に出す', run: togglePreviewWindow, check: () => pvWindow },
+  'view.reader': { label: '通し読み', run: openReader, key: 'Mod-Shift-r' },
+  'view.zoomIn': { label: '文字を大きく', run: () => zoom(1), key: 'Mod-=', keys: ['Mod-Shift-='] },
+  'view.zoomOut': { label: '文字を小さく', run: () => zoom(-1), key: 'Mod--' },
+  'view.appearance': { label: '表示の設定…', run: editAppearance, key: 'Mod-,' },
+  'help.docs': { label: '注記の一覧（ウェブ）', run: () => platform.openExternal(URL_DOCS) },
+  'help.home': { label: 'Egword2EPUB の説明（ウェブ）', run: () => platform.openExternal(URL_HOME) },
+  'help.about': { label: 'Egword2EPUB について', run: about },
+};
+
+/** ブラウザでは ⌘N などがブラウザの命令なので、アプリでだけ使う */
+function platformKey(k: string): string | undefined { return platform.kind === 'desktop' ? k : undefined; }
+
+function parseKey(k: string): { mods: string[]; key: string } {
+  const m = /^((?:(?:Mod|Alt|Shift)-)*)(.+)$/.exec(k)!;
+  return { mods: m[1].split('-').filter(Boolean), key: m[2] };
+}
+
+let keyIndex: Map<string, string> | null = null;
+function commandForKey(e: KeyboardEvent): string | null {
+  if (!keyIndex) {
+    keyIndex = new Map();
+    for (const [id, c] of Object.entries(COMMANDS)) for (const k of [c.key, ...(c.keys ?? [])]) if (k) keyIndex.set(k, id);
+    PALETTE.forEach((sec) => sec.items.forEach((it) => { if (it.key) keyIndex!.set(it.key, 'edit.ruby'); }));
+  }
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  let k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === '+' || k === ';') k = '=';
+  const name = `${mod ? 'Mod-' : ''}${e.altKey ? 'Alt-' : ''}${e.shiftKey ? 'Shift-' : ''}${k}`;
+  return keyIndex.get(name) ?? null;
+}
+
+let lastRun = { id: '', src: '', t: 0 };
+/** 命令を動かす。メニューのショートカットと画面のキーの両方から同じ命令が来たら、一度だけにする */
+function runCommand(id: string, src: 'key' | 'menu' | 'ctx') {
+  const now = Date.now();
+  if (lastRun.id === id && lastRun.src !== src && now - lastRun.t < 350) return;
+  lastRun = { id, src, t: now };
+  if (id.startsWith('pal:')) {
+    const [, si, ii] = id.split(':').map(Number);
+    const it = PALETTE[si]?.items[ii];
+    if (it) perform(it.action);
+    return;
+  }
+  COMMANDS[id]?.run();
+}
+
+/** メニューのショートカットの書き方（Tauri）に直す */
+function accel(k?: string): string | undefined {
+  if (!k) return undefined;
+  const { mods, key } = parseKey(k);
+  const names: Record<string, string> = { '=': 'Equal', '-': 'Minus', ',': 'Comma', ArrowLeft: 'Left', ArrowRight: 'Right' };
+  return [...mods.map((m) => (m === 'Mod' ? 'CmdOrCtrl' : m)), names[key] ?? key.toUpperCase()].join('+');
+}
+
+/** アプリのメニューバーを作る（注記のメニューは、左の注記の一覧から作る） */
+function installMenu() {
+  if (platform.kind !== 'desktop') return;
+  type Spec = { id?: string; label?: string; accel?: string; role?: string; checked?: boolean; items?: Spec[] };
+  const sep: Spec = { role: 'sep' };
+  const c = (id: string): Spec => {
+    const cmd = COMMANDS[id];
+    return { id, label: cmd.label, accel: accel(cmd.key), checked: cmd.check ? cmd.check() : undefined };
+  };
+  const menus: Spec[] = [];
+  if (isMac) menus.push({ label: 'Egword2EPUB', items: [c('help.about'), sep, c('view.appearance'), sep, { role: 'services' }, sep,
+    { role: 'hide' }, { role: 'hideOthers' }, { role: 'showAll' }, sep, { role: 'quit' }] });
+  menus.push({ label: 'ファイル', items: [c('file.new'), c('file.open'), sep, c('file.save'), c('file.saveAs'), sep,
+    c('file.images'), c('file.config'), c('file.editConfig'), sep, c('file.export'), sep, c('file.reveal'),
+    ...(isMac ? [] : [sep, c('file.quit')])] });
+  menus.push({ label: '編集', items: [{ ...c('edit.undo'), accel: 'CmdOrCtrl+Z' }, { ...c('edit.redo'), accel: 'Shift+CmdOrCtrl+Z' }, sep,
+    { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, sep, c('edit.find'), c('view.nextProblem'), c('view.prevProblem')] });
+  menus.push({ label: '注記', items: PALETTE.map((sec, si) => ({ label: sec.title, items: sec.items.map((it, ii) => ({
+    id: it.key ? 'edit.ruby' : `pal:${si}:${ii}`, label: it.label, accel: accel(it.key) })) })) });
+  menus.push({ label: '表示', items: [c('view.check'), sep, c('view.outline'), c('view.auto'), c('view.proof'), sep,
+    c('view.pvNext'), c('view.pvPrev'), c('view.pvWindow'), c('view.reader'), sep, c('view.zoomIn'), c('view.zoomOut'),
+    ...(isMac ? [] : [sep, c('view.appearance')])] });
+  if (isMac) menus.push({ label: 'ウインドウ', items: [{ role: 'minimize' }, { role: 'fullscreen' }] });
+  menus.push({ label: 'ヘルプ', items: [c('help.docs'), c('help.home'), ...(isMac ? [] : [sep, c('help.about')])] });
+  (window as any).__TAURI__.core.invoke('install_menu', { menus }).catch((e: unknown) => console.warn('メニューを作れませんでした', e));
+}
+
+/** 右クリックのメニューの中身 */
+function contextEntries(): MenuEntry[] {
+  const sel = view.state.selection.main;
+  const has = !sel.empty;
+  const pal = (label: string): MenuEntry => {
+    for (const [si, sec] of PALETTE.entries()) {
+      const ii = sec.items.findIndex((it) => it.label === label);
+      if (ii >= 0) return { label, hint: sec.items[ii].hint, run: () => runCommand(`pal:${si}:${ii}`, 'ctx') };
+    }
+    return { label, disabled: true };
+  };
+  const entries: MenuEntry[] = [
+    { label: '切り取り', disabled: !has, run: () => { view.focus(); document.execCommand('cut'); } },
+    { label: 'コピー', disabled: !has, run: () => { view.focus(); document.execCommand('copy'); } },
+    { label: '貼り付け', run: async () => {
+      try {
+        const t = await navigator.clipboard.readText();
+        view.dispatch(view.state.replaceSelection(t.replace(/\r\n?/g, '\n')));
+        view.focus();
+      } catch { await message('貼り付けられませんでした', `${isMac ? '⌘V' : 'Ctrl+V'} で貼り付けてください。`); }
+    } },
+    { sep: true },
+    pal('ルビ…'), pal('左にルビ…'), pal('「ママ」などの注記…'), pal('傍点'), pal('太字'), pal('縦中横'),
+    { sep: true },
+    pal('脚注…'), pal('文末注…'), pal('参照…'), pal('外部リンク…'),
+  ];
+  if (platform.kind === 'desktop' && doc?.path) entries.push({ sep: true }, { label: revealLabel(), run: revealDoc });
+  return entries;
+}
+
 // ================================================================ 画面の組み立て
 
 function buildPalette() {
@@ -645,31 +1016,37 @@ function wire() {
   on('pv-prev', () => preview.step(-1));
   on('pv-refresh', () => convert());
   on('btn-find', () => { openSearchPanel(view); });
+  on('pv-window', togglePreviewWindow);
+  on('pv-reader', openReader);
   const proof = $<HTMLInputElement>('pb-proof');
   proof.checked = showProof;
-  proof.addEventListener('change', () => { showProof = proof.checked; store.set('proof', showProof ? 'on' : 'off'); convert(); });
+  proof.addEventListener('change', () => { showProof = proof.checked; store.set('proof', showProof ? 'on' : 'off'); convert(); installMenu(); });
   const auto = $<HTMLInputElement>('pv-auto');
   auto.checked = autoPreview;
-  auto.addEventListener('change', () => { autoPreview = auto.checked; store.set('autoPreview', autoPreview ? 'on' : 'off'); });
+  auto.addEventListener('change', () => { autoPreview = auto.checked; store.set('autoPreview', autoPreview ? 'on' : 'off'); installMenu(); });
   document.querySelectorAll<HTMLButtonElement>('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab!)));
   window.addEventListener('egword-open-external', (e) => platform.openExternal((e as CustomEvent).detail));
 
   // ⌘S などは、エディタの外にいても効くように
   window.addEventListener('keydown', (e) => {
     const mod = isMac ? e.metaKey : e.ctrlKey;
-    if (!mod) return;
-    const k = e.key.toLowerCase();
-    const run = (f: () => void) => { e.preventDefault(); f(); };
-    if (k === 's' && e.shiftKey) run(() => save(true));
-    else if (k === 's') run(() => save());
-    else if (k === 'o') run(openFile);
-    else if (k === 'k') run(() => convert());
-    else if (k === 'e' && e.shiftKey) run(exportEpub);
-    else if (k === 'p' && e.shiftKey) run(() => convert());
-    else if (k === '=' || k === '+' || k === ';') run(() => zoom(1));
-    else if (k === '-') run(() => zoom(-1));
-    else if (e.altKey && k === 'arrowleft') run(() => preview.step(1));
-    else if (e.altKey && k === 'arrowright') run(() => preview.step(-1));
+    if (!mod && !e.altKey) return;
+    if (e.defaultPrevented) return;   // エディタが受けたキー（⌘G・⌥← など）
+    const id = commandForKey(e);
+    if (!id) return;
+    e.preventDefault();
+    runCommand(id, 'key');
+  });
+  $('side-pal').addEventListener('click', () => setSidebar(false));
+  $('side-ol').addEventListener('click', () => setSidebar(true));
+  $('trail-next').addEventListener('click', () => stepProblem(1));
+  $('trail-prev').addEventListener('click', () => stepProblem(-1));
+  $('trail-close').addEventListener('click', hideTrail);
+  // 右クリック：選んだ文字への注記など（Shift を押しながらなら、いつものメニュー）
+  view.dom.addEventListener('contextmenu', (e) => {
+    if (e.shiftKey) return;
+    e.preventDefault();
+    showContextMenu(e.clientX, e.clientY, contextEntries());
   });
   window.addEventListener('beforeunload', (e) => { if (dirty && platform.kind === 'browser') { e.preventDefault(); e.returnValue = ''; } });
 }
@@ -758,7 +1135,7 @@ async function main() {
       saveDraft();
       // 頁の区切りは、カーソルの動きで取り消されないよう、別のタイマーで作り直す
       clearTimeout(pageTimer);
-      pageTimer = window.setTimeout(() => { refreshPageStarts(); updatePosition(); }, 300);
+      pageTimer = window.setTimeout(() => { refreshPageStarts(); if (showOutline) refreshOutline(); updatePosition(); }, 300);
       if (autoPreview) scheduleConvert();
     },
     onCursor() {
@@ -766,11 +1143,17 @@ async function main() {
       posTimer = window.setTimeout(updatePosition, 150);
     },
   }, [
-    { key: `${mod}-r`, run: () => { perform({ t: 'ruby' }); return true; }, preventDefault: true },
+    // ⌘G・⇧⌘G：探す欄が開いていなければ、次・前の問題へ（探す欄が開いていれば、次・前の一致）
+    { key: `${mod}-g`, run: (v: EditorView) => (searchPanelOpen(v.state) ? false : (runCommand('view.nextProblem', 'key'), true)) },
+    { key: `Shift-${mod}-g`, run: (v: EditorView) => (searchPanelOpen(v.state) ? false : (runCommand('view.prevProblem', 'key'), true)) },
   ]);
   resetDoc(view, '', fontPx);
   buildPalette();
   wire();
+  applyAppearance(appearance);
+  preview.zoom = appearance.zoom;
+  preview.onSource = gotoSource;
+  setSidebar(showOutline);
   updateTitle();
   updateSettingsBar();
   renderProblems();
@@ -784,6 +1167,7 @@ async function main() {
     ev.listen('close-requested', async () => {
       if (await confirmDiscard()) (window as any).__TAURI__.core.invoke('quit_app');
     });
+    ev.listen('menu', (e: { payload: string }) => runCommand(e.payload, 'menu'));
   }
 }
 

@@ -178,6 +178,19 @@ pub fn proofread(text: &str) -> JsValue {
     to_js(&v)
 }
 
+/// 目次の横欄：[段階, 題名, 行] の並び（段階 0 は章、1〜3 は大・中・小見出し）
+#[wasm_bindgen]
+pub fn outline(text: &str) -> JsValue {
+    let v: Vec<(i32, String, u32)> = editops::outline(text).into_iter().map(|(l, t, n)| (l as i32, t, n as u32)).collect();
+    to_js(&v)
+}
+
+/// プレビューで押した文字の、原稿での場所 [行, 列（UTF-16）]。from〜to 行（to は含まない）を探す
+#[wasm_bindgen]
+pub fn source_position(text: &str, from: u32, to: u32, needle: &str) -> Option<Vec<u32>> {
+    editops::source_position(text, from as usize, to as usize, needle).map(|(l, c)| vec![l as u32, c as u32])
+}
+
 #[wasm_bindgen] pub fn ruby(base: &str, reading: &str, prev: &str) -> String { editops::ruby(base, reading, prev) }
 
 /// 飾りを付けた文字列とカーソルの位置（[文字列, 位置]）

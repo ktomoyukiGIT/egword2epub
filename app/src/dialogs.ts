@@ -149,3 +149,46 @@ export function message(title: string, text: string, buttons: string[] = ['OK'])
     (row.lastChild as HTMLButtonElement)?.focus();
   });
 }
+
+/** 縮小画像を並べて選ぶ（図・章扉・表紙）。url のない画像は名前だけ出す */
+export function chooseImage(title: string, items: { name: string; url?: string }[], note = ''): Promise<string | null> {
+  return new Promise((resolve) => {
+    const d = el('dialog', { class: 'dlg wide' });
+    d.appendChild(el('h2', {}, title));
+    if (note) d.appendChild(el('p', { class: 'note' }, note));
+    const filter = el('input', { type: 'search', placeholder: '名前で絞る', 'aria-label': '名前で絞る', class: 'thumb-filter' });
+    if (items.length > 12) d.appendChild(filter);
+    const grid = el('div', { class: 'thumbs' });
+    let done = false;
+    const finish = (v: string | null) => { if (done) return; done = true; d.close(); d.remove(); resolve(v); };
+    const cells: [string, HTMLElement][] = [];
+    for (const it of items) {
+      const b = el('button', { type: 'button', class: 'thumb', title: it.name });
+      if (it.url) {
+        const img = el('img', { alt: '', loading: 'lazy', decoding: 'async' });
+        img.src = it.url;
+        b.appendChild(img);
+      } else {
+        b.appendChild(el('span', { class: 'noimg' }, '（見本なし）'));
+      }
+      b.appendChild(el('span', { class: 'cap' }, it.name));
+      b.addEventListener('click', () => finish(it.name));
+      grid.appendChild(b);
+      cells.push([it.name.toLowerCase(), b]);
+    }
+    filter.addEventListener('input', () => {
+      const q = filter.value.trim().toLowerCase();
+      for (const [n, b] of cells) b.hidden = !!q && !n.includes(q);
+    });
+    d.appendChild(grid);
+    const row = el('div', { class: 'buttons' });
+    const cancel = el('button', { type: 'button' }, 'キャンセル');
+    cancel.addEventListener('click', () => finish(null));
+    row.appendChild(cancel);
+    d.appendChild(row);
+    d.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
+    document.body.appendChild(d);
+    d.showModal();
+    (items.length > 12 ? filter : (grid.firstChild as HTMLElement | null))?.focus();
+  });
+}

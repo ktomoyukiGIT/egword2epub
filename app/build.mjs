@@ -20,6 +20,16 @@ await esbuild.build({
   outfile: `${out}/app.js`,
   legalComments: 'none',
 });
+// 別の窓のプレビュー
+await esbuild.build({
+  entryPoints: ['src/preview-window.ts'],
+  bundle: true,
+  format: 'esm',
+  target: ['safari15', 'chrome100', 'firefox100'],
+  minify: true,
+  outfile: `${out}/preview.js`,
+  legalComments: 'none',
+});
 cpSync('static', out, { recursive: true });
 cpSync('pkg/egword_wasm_bg.wasm', `${out}/egword_wasm_bg.wasm`);
 console.log('dist/ を作りました');

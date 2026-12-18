@@ -232,3 +232,121 @@ mod tests {
         }
     }
 }
+
+// ---------------------------------------------------------------- 目次の横欄・プレビューから原稿へ
+
+/// 目次の横欄に出す項目：(段階, 題名, 行)。段階 0 は章（章扉・章）、1〜3 は大・中・小見出し。
+/// 行は 1 から数える
+pub fn outline(text: &str) -> Vec<(i64, String, usize)> {
+    use crate::basics::{heading_of_line, level_of, plain_title, BLOCK_HEAD_END_RE, BLOCK_HEAD_START_RE, OPENER_RE, SECTION_RE};
+    let mut out = Vec::new();
+    let mut block: Option<(i64, usize, String)> = None;
+    for (i, raw) in text.split('\n').enumerate() {
+        let n = i + 1;
+        let line = py_strip(raw.trim_matches(|c| c == '\r' || c == '\u{0C}'));
+        if let Some((lv, at, mut acc)) = block.take() {
+            if let Some(m) = BLOCK_HEAD_END_RE.search(line) {
+                acc.push_str(&line[..start(&m)]);
+                out.push((lv, plain_title(&acc), at));
+            } else {
+                if !acc.is_empty() && !line.is_empty() { acc.push('　'); }
+                acc.push_str(line);
+                block = Some((lv, at, acc));
+            }
+            continue;
+        }
+        if let Some(m) = OPENER_RE.search(line) {
+            let t = g(&m, 2).map(plain_title).unwrap_or_default();
+            out.push((0, if t.is_empty() { format!("（章扉：{}）", g(&m, 1).unwrap_or("")) } else { t }, n));
+        } else if let Some(m) = SECTION_RE.search(line) {
+            out.push((0, plain_title(g(&m, 1).unwrap_or("")), n));
+        } else if let Some((lv, t)) = heading_of_line(line) {
+            out.push((lv, plain_title(&t), n));
+        } else if let Some(m) = BLOCK_HEAD_START_RE.search(line) {
+            let lv = level_of(g(&m, 1).unwrap());
+            let rest = &line[end(&m)..];
+            if let Some(e) = BLOCK_HEAD_END_RE.search(rest) {
+                out.push((lv, plain_title(&rest[..start(&e)]), n));
+            } else {
+                block = Some((lv, n, rest.to_string()));
+            }
+        }
+    }
+    out.retain(|(_, t, _)| !t.is_empty());
+    out
+}
+
+/// 一行を、プレビューに出る文字だけにする。出た文字ごとに、元の行での位置（UTF-16）を添える。
+/// 注記［＃…］・ルビの読み《…》・｜・外字の※を除く
+fn visible_chars(line: &str) -> Vec<(char, usize)> {
+    let cs: Vec<char> = line.chars().collect();
+    let mut out = Vec::new();
+    let mut pos = 0usize;
+    let mut i = 0;
+    let skip_to = |i: usize, close: char| -> usize {
+        let mut j = i;
+        while j < cs.len() && cs[j] != close { j += 1; }
+        (j + 1).min(cs.len())
+    };
+    while i < cs.len() {
+        let c = cs[i];
+        let next = cs.get(i + 1).copied();
+        let j = if c == '［' && next == Some('＃') { skip_to(i, '］') }
+            else if c == '※' && next == Some('［') && cs.get(i + 2) == Some(&'＃') { i + 1 }
+            else if c == '《' && next == Some('《') { i + 2 }
+            else if c == '》' && next == Some('》') { i + 2 }
+            else if c == '《' { skip_to(i, '》') }
+            else if c == '｜' || c.is_whitespace() { i + 1 }
+            else { out.push((c, pos)); i + 1 };
+        for k in i..j { pos += cs[k].len_utf16(); }
+        i = j;
+    }
+    out
+}
+
+/// プレビューで押した文字（needle：押した所から後ろの数文字）が、原稿のどこにあるか。
+/// from〜to 行（1 から、to は含まない）の中を探し、(行, 列（UTF-16）) を返す。
+/// 見つからなければ、needle を短くしてもう一度探す
+pub fn source_position(text: &str, from: usize, to: usize, needle: &str) -> Option<(usize, usize)> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let want: Vec<char> = needle.chars().filter(|c| !c.is_whitespace()).collect();
+    if want.is_empty() { return None; }
+    let from = from.max(1);
+    let to = to.min(lines.len() + 1).max(from);
+    let vis: Vec<(usize, Vec<(char, usize)>)> = (from..to).map(|n| (n, visible_chars(lines[n - 1]))).collect();
+    let mut len = want.len().min(12);
+    while len >= 1 {
+        let w = &want[..len];
+        for (n, v) in &vis {
+            if v.len() < len { continue; }
+            if let Some(k) = (0..=v.len() - len).find(|&k| v[k..k + len].iter().map(|x| x.0).eq(w.iter().copied())) {
+                return Some((*n, v[k].1));
+            }
+        }
+        if len <= 2 { break; }
+        len = (len / 2).max(2);
+    }
+    None
+}
+
+#[cfg(test)]
+mod outline_tests {
+    use super::*;
+
+    #[test]
+    fn outline_finds_chapters_and_headings() {
+        let t = "［＃章：はじめに］\n本文\n［＃大見出し］第一章［＃大見出し終わり］\n見出し《みだし》［＃「見出し」は中見出し］\n\
+                 ［＃ここから小見出し］\n長い\n見出し\n［＃ここで小見出し終わり］\n［＃章扉（a.png）：補遺］";
+        let o = outline(t);
+        assert_eq!(o, vec![(0, "はじめに".into(), 1), (1, "第一章".into(), 3), (2, "見出し".into(), 4),
+                           (3, "長い　見出し".into(), 5), (0, "補遺".into(), 9)]);
+    }
+
+    #[test]
+    fn source_position_skips_annotations() {
+        let t = "一行目\n｜吾輩《わがはい》は猫［＃「猫」に傍点］である。\n三行目";
+        assert_eq!(source_position(t, 1, 4, "は猫である"), Some((2, 9)));
+        assert_eq!(source_position(t, 1, 4, "吾輩は"), Some((2, 1)));
+        assert_eq!(source_position(t, 3, 4, "吾輩は"), None);
+    }
+}

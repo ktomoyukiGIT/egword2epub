@@ -14,6 +14,12 @@ export class Preview {
   private pendingFraction: number | null = null;   // 描き直しのあとに動かす位置（0.0〜1.0）
   index = 0;
   onNavigate: () => void = () => {};
+  /** プレビューの文字を押したとき：その文字のある出力ファイルと、押した所から後ろの数文字 */
+  onSource: ((file: string, needle: string) => void) | null = null;
+  /** 本全体を一つの文書に続けて出す（通し読み） */
+  continuous = false;
+  /** 表示の倍率（%） */
+  zoom = 100;
 
   constructor(private frame: HTMLIFrameElement) {}
 
@@ -26,6 +32,9 @@ export class Preview {
       this.urls.set(name, URL.createObjectURL(new Blob([bytes], { type: MIME[ext] || 'application/octet-stream' })));
     }
   }
+
+  /** 画像の blob の URL（縮小画像を並べて選ぶときにも使う） */
+  imageUrl(name: string): string | undefined { return this.urls.get(name); }
 
   get pages(): string[] { return this.book ? this.book.files.map((f) => f.name) : []; }
   get name(): string { return this.pages[this.index] ?? ''; }
@@ -40,6 +49,15 @@ export class Preview {
   show(name: string, anchor = '', fraction?: number) {
     const i = this.pages.indexOf(name);
     if (i < 0) return;
+    if (this.continuous) {
+      this.index = i;
+      this.pendingFraction = fraction !== undefined ? fraction : null;
+      if (!this.current) { this.render(false, anchor || this.sectionId(name)); return; }
+      if (anchor) this.scrollTo(anchor);
+      else if (fraction !== undefined) this.scrollToFraction(fraction);
+      else this.scrollTo(this.sectionId(name));
+      return;
+    }
     const same = i === this.index && this.current === name;
     this.index = i;
     // 位置が付いていれば、読み込みが終わってからもそこへ動く。注への移動など、位置なしのときは残さない
@@ -60,7 +78,8 @@ export class Preview {
   private applyFraction(frac: number) {
     const doc = this.frame.contentDocument;
     if (!doc || !doc.body) return;
-    const els = doc.querySelectorAll('p, h1, h2, h3, h4, div.notes-title, figure, div.sep');
+    const root: ParentNode = this.continuous ? (doc.getElementById(this.sectionId(this.name)) ?? doc) : doc;
+    const els = root.querySelectorAll('p, h1, h2, h3, h4, div.notes-title, figure, div.sep');
     if (!els.length) return;
     const i = Math.min(els.length - 1, Math.max(0, Math.floor(frac * els.length)));
     (els[i] as Element).scrollIntoView({ block: 'center', inline: 'center' });
@@ -68,6 +87,7 @@ export class Preview {
 
   step(d: number) {
     const i = this.index + d;
+    if (this.continuous) { if (i >= 0 && i < this.pages.length) { this.index = i; this.scrollTo(this.sectionId(this.pages[i])); this.onNavigate(); } return; }
     if (i >= 0 && i < this.pages.length) { this.index = i; this.pendingFraction = null; this.render(false); }
   }
 
@@ -77,10 +97,28 @@ export class Preview {
       justify-content:center;height:90vh;margin:0;text-align:center;padding:0 2em">${text}</body></html>`;
   }
 
+  private sectionId(file: string) { return 'file-' + file.replace(/[^A-Za-z0-9_-]/g, '_'); }
+
+  /** 本全体を一つの文書にする（通し読み）。頁の中のリンクは、同じ文書の中を指すように直す */
+  private combined(): string {
+    const files = this.book!.files.filter((f) => f.kind !== 'nav');
+    const first = files.find((f) => f.kind === 'text') ?? files[0];
+    const bodies = files.map((f) => {
+      const m = /<body[^>]*>([\s\S]*)<\/body>/.exec(f.xhtml);
+      let b = m ? m[1] : '';
+      b = b.replace(/href="([^"#:]+\.xhtml)#([^"]+)"/g, 'href="#$2"').replace(/href="([^"#:]+\.xhtml)"/g, (_m, n) => `href="#${this.sectionId(n)}"`);
+      return `<div class="rd-file" id="${this.sectionId(f.name)}" data-file="${f.name}">${b}</div>`;
+    });
+    return first.xhtml.replace(/<body([^>]*)>[\s\S]*<\/body>/, (_m, attrs) => `<body${attrs}>${bodies.join('\n<hr class="rd-sep"/>\n')}</body>`);
+  }
+
   private html(x: string): string {
     const css = this.book!.css;
     let h = x.replace(/<\?xml[^>]*\?>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/, '<!DOCTYPE html>\n');
-    h = h.replace(/<link rel="stylesheet"[^>]*href="style\.css"[^>]*\/>/, `<style>${css}\n/* プレビュー */ body{margin:1.5em 1em;}</style>`);
+    const extra = `body{margin:1.5em 1em;}${this.zoom !== 100 ? `html{zoom:${this.zoom / 100};}` : ''}` +
+      (this.continuous ? 'hr.rd-sep{border:0;border-inline-start:1px dashed #bbb;margin:0 2em;block-size:auto;inline-size:auto;}' +
+        '.rd-file svg,.rd-file img{max-block-size:85vh;max-inline-size:85vw;}' : '');
+    h = h.replace(/<link rel="stylesheet"[^>]*href="style\.css"[^>]*\/>/, `<style>${css}\n/* プレビュー */ ${extra}</style>`);
     h = h.replace(/((?:src|xlink:href)=")images\/([^"]+)"/g, (_m, attr, name) => {
       let n = name.replace(/&amp;/g, '&');
       try { n = decodeURIComponent(n); } catch { /* 符号でない % はそのまま */ }
@@ -93,7 +131,7 @@ export class Preview {
   /** keepScroll：同じ頁の作り直しなら、読んでいた位置を保つ */
   private render(keepScroll: boolean, anchor = '') {
     if (!this.book) return;
-    const f = this.book.files[this.index];
+    const f = this.continuous ? { name: '*all*', xhtml: this.combined(), kind: 'all' } : this.book.files[this.index];
     if (!f) return;
     let pos: [number, number] | null = null;
     if (keepScroll && f.name === this.current) {
@@ -110,21 +148,113 @@ export class Preview {
       }
       else if (pos) this.frame.contentWindow!.scrollTo(pos[0], pos[1]);
       else if (anchor) this.scrollTo(anchor);
-      // 頁の中のリンク：ほかの頁ならプレビューの中で移り、外のリンクはブラウザで開く
+      // 頁の中のリンク：注なら小窓に出し、ほかの頁ならプレビューの中で移り、外のリンクはブラウザで開く。
+      // リンクでない文字を押したら、原稿のその場所へ移る
       doc.addEventListener('click', (e) => {
-        const a = (e.target as Element).closest?.('a');
-        if (!a) return;
+        const target = e.target as Element;
+        if (target.closest?.('.pv-pop')) return;
+        this.closePopup();
+        const a = target.closest?.('a');
+        if (!a) { this.sourceClick(e as MouseEvent); return; }
         const href = a.getAttribute('href') || '';
         e.preventDefault();
         if (/^(https?:|mailto:)/.test(href)) { window.dispatchEvent(new CustomEvent('egword-open-external', { detail: href })); return; }
         const [file, frag] = href.split('#');
-        if (!file || file === this.current) { if (frag) this.scrollTo(frag); return; }
+        if (frag && !a.classList.contains('back') && this.popupNote(a, file || this.current, frag)) return;
+        if (this.continuous || !file || file === this.current) { if (frag) this.scrollTo(frag); return; }
         this.show(file, frag || '');
         this.onNavigate();
       });
+      doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closePopup(); });
     };
     this.frame.srcdoc = this.html(f.xhtml);
     this.onNavigate();
+  }
+
+  /** 押した所の文字（後ろへ数文字。ルビの読みは除く）を、原稿の場所探しに渡す */
+  private sourceClick(e: MouseEvent) {
+    if (!this.onSource) return;
+    const doc = this.frame.contentDocument!;
+    if (!doc.getSelection()?.isCollapsed) return;   // 文字を選んでいるときは動かない
+    let node: Node | null = null, offset = 0;
+    const d = doc as any;
+    if (d.caretRangeFromPoint) {
+      const r = d.caretRangeFromPoint(e.clientX, e.clientY);
+      if (r) { node = r.startContainer; offset = r.startOffset; }
+    } else if (d.caretPositionFromPoint) {
+      const p = d.caretPositionFromPoint(e.clientX, e.clientY);
+      if (p) { node = p.offsetNode; offset = p.offset; }
+    }
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    const skip = (n: Node) => !!(n.parentElement?.closest('rt, rp'));
+    if (skip(node)) {
+      // ルビの読みを押したときは、その親文字から
+      const ruby = node.parentElement!.closest('ruby');
+      const t = ruby ? doc.createTreeWalker(ruby, NodeFilter.SHOW_TEXT).nextNode() : null;
+      if (!t) return;
+      node = t; offset = 0;
+    }
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node;
+    let needle = (node.textContent || '').slice(offset);
+    let n: Node | null;
+    while (needle.replace(/\s/g, '').length < 8 && (n = walker.nextNode())) { if (!skip(n)) needle += n.textContent || ''; }
+    needle = needle.replace(/\s/g, '').slice(0, 12);
+    if (!needle) return;
+    let file = this.current;
+    if (this.continuous) file = node.parentElement?.closest('[data-file]')?.getAttribute('data-file') ?? '';
+    if (file) this.onSource(file, needle);
+  }
+
+  /** 注の番号を押したら、注の中身を小窓に出す。注でなければ false */
+  private popupNote(a: Element, file: string, frag: string): boolean {
+    if (!this.book) return false;
+    const src = this.book.files.find((f) => f.name === file);
+    if (!src || !src.xhtml.includes(`id="${frag}"`)) return false;
+    const parsed = new DOMParser().parseFromString(this.html(src.xhtml), 'text/html');
+    const note = parsed.getElementById(frag);
+    if (!note || !note.matches('.note, aside')) return false;
+    const doc = this.frame.contentDocument!;
+    const body = doc.importNode(note, true) as HTMLElement;
+    body.removeAttribute('id');
+    body.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
+    body.querySelectorAll('a.back').forEach((x) => x.replaceWith(doc.createTextNode(x.textContent || '')));
+    const pop = doc.createElement('div');
+    pop.className = 'pv-pop';
+    pop.setAttribute('role', 'dialog');
+    pop.setAttribute('style', 'position:fixed;left:8px;right:8px;bottom:8px;max-height:45vh;overflow:auto;z-index:99;' +
+      'writing-mode:horizontal-tb;background:#fffdf6;color:#222;border:1px solid #c9c2b0;border-radius:8px;' +
+      'box-shadow:0 4px 18px rgb(0 0 0/.22);padding:10px 14px 8px;font-size:.92em;line-height:1.7;text-align:start;');
+    const bar = doc.createElement('div');
+    bar.setAttribute('style', 'display:flex;gap:8px;justify-content:flex-end;margin-top:6px;font:12px system-ui,sans-serif;');
+    const btn = (label: string, f: () => void) => {
+      const b = doc.createElement('button');
+      b.textContent = label;
+      b.setAttribute('style', 'font:inherit;padding:2px 10px;border:1px solid #bbb;border-radius:5px;background:#fff;cursor:pointer;');
+      b.addEventListener('click', (e) => { e.preventDefault(); f(); });
+      bar.appendChild(b);
+    };
+    btn('注の頁へ', () => {
+      this.closePopup();
+      if (this.continuous || file === this.current) this.scrollTo(frag);
+      else { this.show(file, frag); this.onNavigate(); }
+    });
+    btn('閉じる', () => this.closePopup());
+    pop.append(body, bar);
+    doc.body.appendChild(pop);
+    (bar.lastChild as HTMLElement).focus({ preventScroll: true });
+    return true;
+  }
+
+  closePopup() {
+    this.frame.contentDocument?.querySelectorAll('.pv-pop').forEach((p) => p.remove());
+  }
+
+  /** 倍率を変えて描き直す（位置は保つ） */
+  setZoom(z: number) {
+    if (this.zoom === z) return;
+    this.zoom = z;
+    if (this.book) this.render(true);
   }
 
   private scrollTo(id: string) {
@@ -137,6 +267,7 @@ export class Preview {
   /** いまの頁を、単独の HTML として（ブラウザで開く用） */
   currentHtml(): string | null {
     if (!this.book) return null;
+    if (this.continuous) return this.html(this.combined());
     const f = this.book.files[this.index];
     return f ? this.html(f.xhtml) : null;
   }

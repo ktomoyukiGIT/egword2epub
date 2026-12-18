@@ -31,11 +31,23 @@
 
 <main id="panes">
   <aside id="palette">
+    <div id="side-tabs" role="tablist">
+      <button id="side-pal" type="button" class="on" title="注記の一覧">注記</button>
+      <button id="side-ol" type="button" title="章・見出しの一覧（⇧⌘O / Ctrl+Shift+O）">目次</button>
+    </div>
     <div id="palette-list"></div>
+    <div id="outline-list" hidden></div>
     <p id="palette-hint">文字を選んでから押すと、その文字に付けます。</p>
   </aside>
 
   <section id="edit-pane">
+    <div id="trail" hidden>
+      <button id="trail-prev" class="small icon" title="前の問題（⇧⌘G / Ctrl+Shift+G）">‹</button>
+      <span id="trail-pos"></span>
+      <button id="trail-next" class="small icon" title="次の問題（⌘G / Ctrl+G）">›</button>
+      <span id="trail-msg"></span>
+      <button id="trail-close" class="small icon" title="帯を閉じる">×</button>
+    </div>
     <div id="editor"></div>
     <div id="statusbar"><span id="pos"></span><span id="version"></span></div>
   </section>
@@ -48,6 +60,8 @@
       <span class="spacer"></span>
       <label class="check" title="書く手を止めて少したつと、プレビューを作り直す"><input type="checkbox" id="pv-auto">自動で更新</label>
       <button id="pv-refresh" class="small" title="プレビューを作り直す">更新</button>
+      <button id="pv-window" class="small" title="プレビューを別の窓に出す">別窓</button>
+      <button id="pv-reader" class="small" title="本全体を続けて読む（⇧⌘R / Ctrl+Shift+R）">通し読み</button>
     </div>
     <iframe id="preview" title="縦書きのプレビュー"></iframe>
   </section>
@@ -59,6 +73,18 @@
     </div>
   </section>
 </main>
+
+<div id="reader" hidden role="dialog" aria-label="通し読み">
+  <div class="rd-head">
+    <strong>通し読み</strong>
+    <select id="reader-toc" aria-label="章へ移る"></select>
+    <span id="reader-name"></span>
+    <span class="spacer"></span>
+    <span class="note">文字を押すと原稿のその場所へ・Esc で閉じる</span>
+    <button id="reader-close" class="small">閉じる</button>
+  </div>
+  <iframe id="reader-frame" title="通し読み"></iframe>
+</div>
 
 <nav id="tabs">
   <button data-tab="palette">注記</button>

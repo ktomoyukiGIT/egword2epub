@@ -2,7 +2,9 @@
 //! 変換は画面の中の WebAssembly で行うので、ブラウザ版と同じ結果になる。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+use serde::Deserialize;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
@@ -122,16 +124,138 @@ fn quit_app(app: tauri::AppHandle) {
     app.exit(0);
 }
 
+/// メニューの項目（画面の側で組み立てて渡す）。role があれば決まった項目（切り取り・区切りなど）
+#[derive(Deserialize)]
+struct MenuSpec {
+    #[serde(default)] id: String,
+    #[serde(default)] label: String,
+    #[serde(default)] accel: Option<String>,
+    #[serde(default)] role: Option<String>,
+    #[serde(default)] checked: Option<bool>,
+    #[serde(default)] items: Option<Vec<MenuSpec>>,
+}
+
+fn predefined(app: &AppHandle, role: &str) -> tauri::Result<Option<PredefinedMenuItem<tauri::Wry>>> {
+    Ok(Some(match role {
+        "sep" => PredefinedMenuItem::separator(app)?,
+        "cut" => PredefinedMenuItem::cut(app, Some("切り取り"))?,
+        "copy" => PredefinedMenuItem::copy(app, Some("コピー"))?,
+        "paste" => PredefinedMenuItem::paste(app, Some("貼り付け"))?,
+        "selectAll" => PredefinedMenuItem::select_all(app, Some("すべてを選択"))?,
+        "services" => PredefinedMenuItem::services(app, Some("サービス"))?,
+        "hide" => PredefinedMenuItem::hide(app, Some("Egword2EPUB を隠す"))?,
+        "hideOthers" => PredefinedMenuItem::hide_others(app, Some("ほかを隠す"))?,
+        "showAll" => PredefinedMenuItem::show_all(app, Some("すべてを表示"))?,
+        "quit" => PredefinedMenuItem::quit(app, Some("Egword2EPUB を終了"))?,
+        "minimize" => PredefinedMenuItem::minimize(app, Some("しまう"))?,
+        "fullscreen" => PredefinedMenuItem::fullscreen(app, Some("フルスクリーンにする"))?,
+        _ => return Ok(None),
+    }))
+}
+
+fn fill(app: &AppHandle, sub: &Submenu<tauri::Wry>, items: &[MenuSpec]) -> tauri::Result<()> {
+    for it in items {
+        if let Some(role) = &it.role {
+            if let Some(p) = predefined(app, role)? { sub.append(&p)?; }
+        } else if let Some(children) = &it.items {
+            let s = Submenu::new(app, &it.label, true)?;
+            fill(app, &s, children)?;
+            sub.append(&s)?;
+        } else {
+            // ショートカットは Mac だけメニューに付ける（Windows・Linux では画面の側で受ける。二重に動かないように）
+            let accel = if cfg!(target_os = "macos") { it.accel.as_deref() } else { None };
+            match it.checked {
+                Some(c) => {
+                    let m = CheckMenuItem::with_id(app, &it.id, &it.label, true, c, accel)
+                        .or_else(|_| CheckMenuItem::with_id(app, &it.id, &it.label, true, c, None::<&str>))?;
+                    sub.append(&m)?;
+                }
+                None => {
+                    let m = MenuItem::with_id(app, &it.id, &it.label, true, accel)
+                        .or_else(|_| MenuItem::with_id(app, &it.id, &it.label, true, None::<&str>))?;
+                    sub.append(&m)?;
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+/// メニューバーを作り直す（注記の一覧や、チェックの状態が変わったとき）
+#[tauri::command]
+fn install_menu(app: AppHandle, menus: Vec<MenuSpec>) -> Result<(), String> {
+    let build = || -> tauri::Result<Menu<tauri::Wry>> {
+        let menu = Menu::new(&app)?;
+        for m in &menus {
+            let s = Submenu::new(&app, &m.label, true)?;
+            fill(&app, &s, m.items.as_deref().unwrap_or(&[]))?;
+            menu.append(&s)?;
+        }
+        Ok(menu)
+    };
+    let menu = build().map_err(|e| e.to_string())?;
+    app.set_menu(menu).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Finder（エクスプローラー）でファイルを見せる
+#[tauri::command]
+fn reveal(path: String) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").args(["-R", &path]).spawn();
+    #[cfg(target_os = "windows")]
+    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path)).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(dir) = std::path::Path::new(&path).parent() {
+        let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
+    }
+}
+
+/// プレビューを別の窓に出す（すでにあれば前に出す）
+#[tauri::command]
+async fn open_preview_window(app: AppHandle) -> Result<(), String> {
+    if let Some(w) = app.get_webview_window("preview") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    tauri::WebviewWindowBuilder::new(&app, "preview", tauri::WebviewUrl::App("preview.html".into()))
+        .title("プレビュー — Egword2EPUB")
+        .inner_size(560.0, 780.0)
+        .min_inner_size(320.0, 360.0)
+        .build()
+        .map(|w| {
+            // Windows・Linux では窓ごとにメニューが付くので、プレビューの窓からは外す
+            #[cfg(not(target_os = "macos"))]
+            let _ = w.remove_menu();
+            #[cfg(target_os = "macos")]
+            let _ = w;
+        })
+        .map_err(|e| e.to_string())
+}
+
 fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         // 窓の大きさと位置を覚えて、次に起動したときに戻す
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![pick_file, pick_folder, save_dialog, read_file, write_file, list_dir,
-                                                 open_external, quit_app, initial_file])
+                                                 open_external, quit_app, initial_file, install_menu, reveal,
+                                                 open_preview_window])
+        // メニューを選んだら、その id を画面に知らせる
+        .on_menu_event(|app, event| {
+            let _ = app.emit_to("main", "menu", event.id().as_ref().to_string());
+        })
         .on_window_event(|window, event| {
             // 窓を閉じる前に、画面の側で保存していない変更を確かめる
+            // プレビューの窓が閉じたら、本体の窓のプレビューを戻す
+            if let WindowEvent::Destroyed = event {
+                if window.label() == "preview" { let _ = window.app_handle().emit_to("main", "pv-back", serde_json::json!({"type": "closed"})); }
+                return;
+            }
+            // （プレビューの窓はそのまま閉じる）
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() != "main" { return; }
                 api.prevent_close();
                 let _ = window.emit("close-requested", ());
             }

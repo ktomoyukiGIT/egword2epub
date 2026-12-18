@@ -207,3 +207,66 @@ dialog.dlg input[type=checkbox], dialog.dlg input[type=radio] { width: auto; }
   }
   .cm-editor { font-size: 16px; }
 }
+
+/* 左の欄の切り替え（注記・目次） */
+#side-tabs { display: flex; border-bottom: 1px solid var(--line); }
+#side-tabs button { flex: 1; border: 0; border-radius: 0; background: transparent; color: var(--muted); padding: 6px 0; font-size: 12.5px; }
+#side-tabs button.on { color: var(--accent); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
+#outline-list { overflow: auto; flex: 1; padding: 6px 0; }
+#outline-list .empty { margin: 8px 12px; font-size: 12px; color: var(--muted); }
+button.ol { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent;
+  padding: 4px 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+button.ol0 { font-weight: 600; }
+button.ol1 { padding-left: 20px; }
+button.ol2 { padding-left: 30px; }
+button.ol3 { padding-left: 40px; font-size: 12.5px; color: var(--muted); }
+button.ol:hover, button.ol:focus-visible { background: var(--sel); }
+button.ol.on { box-shadow: inset 3px 0 0 var(--accent); background: color-mix(in srgb, var(--sel) 50%, transparent); }
+
+/* 問題の帯 */
+#trail { display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 12.5px; background: color-mix(in srgb, var(--note) 14%, var(--panel)); border-bottom: 1px solid var(--line); }
+#trail[hidden] { display: none; }
+#trail-pos { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#trail-msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#problems tbody tr.on { background: color-mix(in srgb, var(--note) 16%, transparent); }
+
+/* 表示の設定 */
+#editor .cm-scroller { font-family: var(--ed-font, var(--font)); }
+#editor .cm-editor { background: var(--ed-paper, var(--panel)); color: var(--ed-ink, var(--ink)); }
+.ap-sample { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; margin: 4px 0 6px; font-size: 15px; }
+dialog.dlg input[type=color] { width: 48px; height: 30px; padding: 2px; flex: none; }
+dialog.dlg input[type=range] { flex: 1; }
+
+/* 縮小画像を並べて選ぶ */
+.thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; max-height: 58vh; overflow: auto; margin: 6px 0 8px; padding: 2px; }
+.thumb { display: grid; grid-template-rows: 112px auto; gap: 4px; padding: 6px; white-space: normal; }
+.thumb[hidden] { display: none; }
+.thumb img { width: 100%; height: 112px; object-fit: contain; background: repeating-conic-gradient(#0000000d 0 25%, transparent 0 50%) 0 0 / 12px 12px; border-radius: 4px; }
+.thumb .noimg { display: grid; place-items: center; height: 112px; color: var(--muted); font-size: 11px; }
+.thumb .cap { font-size: 11.5px; word-break: break-all; line-height: 1.3; }
+dialog.dlg .thumb-filter { margin-bottom: 4px; }
+
+/* 右クリックのメニュー */
+.ctxmenu { position: fixed; z-index: 1000; min-width: 190px; padding: 4px 0; background: var(--panel); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); font-size: 13px; }
+.ctxmenu button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: transparent; padding: 4px 14px; }
+.ctxmenu button:hover:not(:disabled), .ctxmenu button:focus-visible { background: var(--accent); color: var(--accent-ink); outline: none; }
+.ctxmenu .sep { height: 1px; background: var(--line); margin: 4px 0; }
+
+/* プレビューを別の窓に出したとき */
+body.pv-detached #panes { grid-template-columns: 200px minmax(320px, 1fr) 0; }
+body.pv-detached #preview-pane { display: none; }
+body.pvwin { display: flex; flex-direction: column; }
+body.pvwin .note { font-size: 11.5px; }
+
+/* 通し読み */
+#reader { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--panel); }
+#reader[hidden] { display: none; }
+.rd-head { display: flex; align-items: center; gap: 10px; padding: 6px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.rd-head .note { color: var(--muted); font-size: 12px; }
+.rd-head select { font: 13px var(--font); max-width: 40ch; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); }
+#reader-frame { flex: 1; width: 100%; border: 0; background: #fff; }
+@media (max-width: 820px) {
+  #pv-window, .rd-head .note { display: none; }
+  body.pv-detached #panes { grid-template-columns: 1fr; }
+}
