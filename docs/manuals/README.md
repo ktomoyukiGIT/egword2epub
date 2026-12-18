@@ -13,9 +13,9 @@
 | egword Universal 2 事前編集ガイド | [HTML](egword-preparation.html) | [Markdown](egword-preparation.md) | [PDF](egwordUniversal2_事前編集ガイド.pdf) |
 | 検証記録 | [HTML](verification.html) | [Markdown](verification.md) | [PDF](egword2EPUB_検証記録.pdf) |
 
-[注記対応一覧CSV](annotation-support.csv) ／ [注記編集データJSON](catalog.json) ／ [機械可読の検証記録](verification.json) ／ [教材](samples/) ／ [配布ZIP](egword2EPUB_Documents_0.3.1.zip)
+[注記対応一覧CSV](annotation-support.csv) ／ [注記編集データJSON](catalog.json) ／ [機械可読の検証記録](verification.json) ／ [教材](samples/)
 
-ZIPを展開し、`index.html`をブラウザで開くとオフラインで読めます。assets・reference・samplesとHTMLの相対位置を保ってください。主な章目次はJavaScriptなしでも利用できます。検索と狭い画面の目次開閉にはJavaScriptを使用します。
+リポジトリを手元に置けば、このフォルダの`index.html`をブラウザで開いてオフラインでも読めます。assets・reference・samplesとHTMLの相対位置を保ってください。主な章目次はJavaScriptなしでも利用できます。検索と狭い画面の目次開閉にはJavaScriptを使用します。
 
 教材の原稿・図版は本資料のために作成した創作です。egwordの実書き出し記録ではありません。画像はSVGで、すぐに練習できます。既存の`sample/`の漱石の原稿とは別の教材です。
 

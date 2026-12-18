@@ -25,3 +25,5 @@ desktop/gen/
 tools/guide/out/
 tmp/manuals/
 tools/manuals/__pycache__/
+docs/manuals/*.zip
+docs/manuals/*.zip.sha256
