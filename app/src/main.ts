@@ -417,6 +417,15 @@ function wrapBlock(open: string, close: string) {
   replace(r.from, to, t, cur);
 }
 
+/** 原稿の中でまだ使っていない ID（n001・ref1 など） */
+function nextId(prefix: string): string {
+  const t = view.state.doc.toString();
+  for (let i = 1; ; i++) {
+    const id = prefix === 'n' ? `n${String(i).padStart(3, '0')}` : `${prefix}${i}`;
+    if (!t.includes(`：${id}］`) && !t.includes(`（${id}）`)) return id;
+  }
+}
+
 function imageNames(): string[] { return images ? Array.from(images.files.keys()).sort() : []; }
 
 async function pickImageName(title: string): Promise<string | null> {
@@ -498,6 +507,59 @@ async function perform(a: Action) {
                                   { label: 'Unicode の符号位置', placeholder: 'U+6318', hint: '分からなければ空のまま' }]);
       if (!r || !r[0]) return;
       replace(sel.from, sel.to, core.gaiji(r[0], r[1]));
+      break;
+    }
+    case 'sideRuby': {
+      if (!selected || selected.includes('\n') || /[《》｜［］]/.test(selected)) {
+        await message('文字を選んでください', `${a.kind}を付ける文字を、一行の中で選んでください。`); return;
+      }
+      const y = await askText(a.left ? '左にルビ' : '注記', `「${selected}」に付ける${a.kind}`, a.kind === '注記' ? 'ママ' : '');
+      if (!y) return;
+      replace(sel.from, sel.to, `${selected}［＃「${selected}」${a.left ? 'の左' : ''}に「${y}」の${a.kind}］`);
+      break;
+    }
+    case 'widthBlock': {
+      const n = await askNumber('範囲の字詰め', '一行を何字にしますか？', 20); if (n === null || n < 1) return;
+      wrapBlock(`［＃ここから${core.fullwidth(n)}字詰め］`, '［＃ここで字詰め終わり］');
+      break;
+    }
+    case 'table': {
+      const h = await choose('表', ['先頭の行を列の見出しにする', '見出しなし'], '列はタブで区切ります。');
+      if (!h) return;
+      wrapBlock(h.startsWith('先頭') ? '［＃ここから表、先頭行は見出し］' : '［＃ここから表］', '［＃ここで表終わり］');
+      break;
+    }
+    case 'anchor': {
+      const id = await askText('参照先', 'ID（半角の英数字・_・-）', nextId('ref')); if (!id) return;
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) { await message('ID が使えません', '半角の英数字・_・- の 64 字までにしてください。'); return; }
+      insertLine(`［＃参照先：${id}］`);
+      break;
+    }
+    case 'xref': case 'extlink': {
+      if (selected.includes('\n')) { await message('一行の中で選んでください', 'リンクにする文字は、一行の中で選んでください。'); return; }
+      const ext = a.t === 'extlink';
+      const r = await ask(ext ? '外部リンク' : '参照', [
+        { label: ext ? 'URL' : '参照先の ID', placeholder: ext ? 'https://' : 'ref1' },
+        { label: '表示する文字', value: selected }]);
+      if (!r || !r[0] || !r[1]) return;
+      if (ext ? !/^https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+$/.test(r[0]) : !/^[A-Za-z0-9_-]{1,64}$/.test(r[0])) {
+        await message('書き方が違います', ext ? 'URL は http:// か https:// で始まる半角で書いてください。' : 'ID は半角の英数字・_・- の 64 字までです。'); return;
+      }
+      replace(sel.from, sel.to, `［＃${ext ? '外部リンク' : '参照'}（${r[0]}）：${r[1]}］`);
+      break;
+    }
+    case 'note': {
+      const body = await askText(a.kind, `${a.kind}の本文`, '', 'あとで原稿の中で直せます'); if (body === null) return;
+      const id = nextId('n');
+      const line = st.doc.lineAt(sel.to);
+      const def = `\n［＃ここから${a.kind}：${id}］\n${body}\n［＃ここで${a.kind}終わり］`;
+      const ref = `［＃注参照：${id}］`;
+      view.dispatch({
+        changes: [{ from: sel.to, insert: ref }, { from: line.to, insert: def }],
+        selection: { anchor: sel.to + ref.length },
+        scrollIntoView: true, annotations: isolateHistory.of('full'), userEvent: 'input.annotation',
+      });
+      view.focus();
       break;
     }
     case 'figure': {

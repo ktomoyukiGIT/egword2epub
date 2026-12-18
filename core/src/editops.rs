@@ -26,7 +26,7 @@ pub fn decoration_forms(name: &str) -> Option<(String, String, String)> {
     let (post, end) = match name {
         "傍点" | "白ゴマ傍点" | "丸傍点" | "白丸傍点" | "傍線" | "二重傍線" | "鎖線" | "破線" | "波線" =>
             (format!("に{}", name), format!("{}終わり", name)),
-        "太字" | "斜体" | "縦中横" | "大見出し" | "中見出し" | "小見出し" => (format!("は{}", name), format!("{}終わり", name)),
+        "太字" | "斜体" | "縦中横" | "罫囲み" | "大見出し" | "中見出し" | "小見出し" => (format!("は{}", name), format!("{}終わり", name)),
         "１段階小さな文字" | "２段階小さな文字" => (format!("は{}", name), "小さな文字終わり".into()),
         "１段階大きな文字" | "２段階大きな文字" => (format!("は{}", name), "大きな文字終わり".into()),
         "割り注" => (format!("は{}", name), "割り注終わり".into()),
