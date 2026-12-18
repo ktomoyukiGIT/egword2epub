@@ -86,6 +86,8 @@ function updateSettingsBar() {
 
 let lastPreviewFile = '';
 let lastPreviewFrac = -1;
+let lastPreviewLine = -1;
+let lastNeedles: string[] = [];
 
 function updatePosition() {
   const st = view.state;
@@ -94,17 +96,19 @@ function updatePosition() {
   pageStarts.forEach((s, i) => { if (s <= line) page = i; });
   $('pos').textContent = `${line} 行　${page + 1}／${pageStarts.length} 頁　${encodingLabel}・${crlf ? 'CRLF' : 'LF'}`;
   highlightOutline(line);
-  if (built && Date.now() > followLockUntil) {
-    // カーソルの行から出すファイルと、その頁の中での位置をとる。
-    // 同じファイルの中でも、クリックした場所へプレビューを動かす。
-    // 少しの動きでは動かさない（矢印キーで編集中にちらつかないように）
-    const target = conv.preview_target(text(), line) as [string, number] | null;
+  // 原稿を書き換えて、まだ変換し直していないときは、変換のあとで合わせる（古い頁に合わせない）
+  if (built && Date.now() > followLockUntil && (inputsUnchanged() || !autoPreview)) {
+    // カーソルの行から出すファイルと、その頁の中での位置、その行の見える文字をとる。
+    // 行が変わったときだけ動かす（同じ段落で見えていれば、プレビューの側でも動かさない）
+    const t = text();
+    const target = conv.preview_target(t, line) as [string, number] | null;
     const fn = target?.[0] ?? conv.file_for_page(page) ?? preview.pages[0];
     const frac = target?.[1] ?? 0;
-    if (fn && (fn !== lastPreviewFile || fn !== preview.name || Math.abs(frac - lastPreviewFrac) > 0.05)) {
-      lastPreviewFile = fn; lastPreviewFrac = frac;
-      preview.show(fn, '', frac);
-      if (pvWindow) pvChannel.send({ type: 'show', data: { file: fn, frac } });
+    if (fn && (fn !== lastPreviewFile || fn !== preview.name || line !== lastPreviewLine)) {
+      const needles = core.line_needles(t, line);
+      lastPreviewFile = fn; lastPreviewFrac = frac; lastPreviewLine = line; lastNeedles = needles;
+      preview.show(fn, '', frac, needles);
+      if (pvWindow) pvChannel.send({ type: 'show', data: { file: fn, frac, needles } });
     }
   }
 }
@@ -240,7 +244,7 @@ function sendImagesToWindow() {
 function sendBookToWindow() {
   if (!pvWindow || !built) return;
   if (book) pvChannel.send({ type: 'book', data: book });
-  if (lastPreviewFile) pvChannel.send({ type: 'show', data: { file: lastPreviewFile, frac: Math.max(0, lastPreviewFrac) } });
+  if (lastPreviewFile) pvChannel.send({ type: 'show', data: { file: lastPreviewFile, frac: Math.max(0, lastPreviewFrac), needles: lastNeedles } });
 }
 
 function setPreviewDetached(on: boolean) {
@@ -298,7 +302,7 @@ function openReader() {
   // カーソルのある所から読み始める
   const line = view.state.doc.lineAt(view.state.selection.main.head).number;
   const target = conv.preview_target(text(), line) as [string, number] | null;
-  if (target) reader.show(target[0], '', target[1]);
+  if (target) reader.show(target[0], '', target[1], core.line_needles(text(), line));
   $('reader-close').focus();
 }
 
@@ -342,7 +346,7 @@ function convert(): boolean {
   problems = rows;
   renderProblems();
   setStatus(problems.length ? `問題 ${problems.length} 件` : '問題は見つかりませんでした');
-  lastPreviewFile = ''; lastPreviewFrac = -1;   // 作り直したら、カーソルの位置へ動かし直す
+  lastPreviewFile = ''; lastPreviewFrac = -1; lastPreviewLine = -1;   // 作り直したら、カーソルの位置へ動かし直す
   book = { files: conv.files(), css: conv.css() };
   preview.setBook(book);
   sendBookToWindow();

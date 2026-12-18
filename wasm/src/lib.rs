@@ -163,6 +163,10 @@ pub fn outline(text: &str) -> JsValue {
     to_js(&v)
 }
 
+/// プレビューを原稿のカーソルに合わせる手がかり（その行の見える文字の、先頭と末尾）
+#[wasm_bindgen]
+pub fn line_needles(text: &str, line: u32) -> Vec<String> { editops::line_needles(text, line as usize) }
+
 /// プレビューで押した文字の、原稿での場所 [行, 列（UTF-16）]。from〜to 行（to は含まない）を探す
 #[wasm_bindgen]
 pub fn source_position(text: &str, from: u32, to: u32, needle: &str) -> Option<Vec<u32>> {

@@ -24,7 +24,7 @@ window.addEventListener('keydown', (e) => {
 ch.listen(async (m) => {
   switch (m.type) {
     case 'book': preview.setBook(m.data); break;
-    case 'show': preview.show(m.data.file, '', m.data.frac); break;
+    case 'show': preview.show(m.data.file, '', m.data.frac, m.data.needles ?? []); break;
     case 'zoom': preview.setZoom(m.data); break;
     case 'images': {
       // デスクトップ版はフォルダの場所を受け取って自分で読む。ブラウザ版は中身ごと受け取る

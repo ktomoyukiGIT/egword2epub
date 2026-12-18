@@ -306,11 +306,12 @@ pub fn build_pages(ctx: &mut Context, raw: &str, pages: &[&str], opts: &Table, f
     -> Result<(Vec<OutputFile>, Vec<NavItem>), ConvertError> {
     let split_level = levels_used(raw).into_iter().min();
     let mut pl = Planner::new(opts, split_level)?;
-    // 各頁の始まりの行（改ページの行そのもの）。頁の中身は、その次の行から始まる
+    // 各頁の始まりの行（改ページの行そのもの）。頁の中身の初めの一行は、改ページの記号のあとの、その行の残り
+    // （［＃改ページ］の行や行末の改ページなら空で、中身は次の行から。行頭の改ページなら、同じ行から）
     let starts = page_start_lines(raw);
     for (i, p) in pages.iter().enumerate() {
         let n = pl.plan.len();
-        let page_start_line = if i == 0 { 1 } else { starts.get(i).copied().unwrap_or(1) + 1 };
+        let page_start_line = if i == 0 { 1 } else { starts.get(i).copied().unwrap_or(1) };
         pl.page(ctx, p, page_start_line);
         for e in &pl.plan[n..] {
             ctx.src_pages.insert(e.fn_.clone(), i);

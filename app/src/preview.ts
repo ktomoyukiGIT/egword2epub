@@ -13,6 +13,10 @@ export class Preview {
   private current = '';
   private shown = '';                              // いま iframe に入れてある文書（同じなら入れ直さない）
   private pendingFraction: number | null = null;   // 描き直しのあとに動かす位置（0.0〜1.0）
+  /** 原稿のカーソルの行の見える文字（先頭・末尾）。これを含む段落を探して合わせる */
+  private needles: string[] = [];
+  /** 最後に合わせた段落（同じ段落で、見えていれば動かさない） */
+  private followed: Element | null = null;
   index = 0;
   onNavigate: () => void = () => {};
   /** プレビューの文字を押したとき：その文字のある出力ファイルと、押した所から後ろの数文字 */
@@ -47,9 +51,10 @@ export class Preview {
     this.render(true);
   }
 
-  show(name: string, anchor = '', fraction?: number) {
+  show(name: string, anchor = '', fraction?: number, needles: string[] = []) {
     const i = this.pages.indexOf(name);
     if (i < 0) return;
+    this.needles = needles;
     if (this.continuous) {
       this.index = i;
       this.pendingFraction = fraction !== undefined ? fraction : null;
@@ -75,15 +80,32 @@ export class Preview {
     this.applyFraction(frac);
   }
 
-  /** いま出ている文書の中で、位置に近い段落へ動く。読み込み直後の文書にも使える */
+  /** いま出ている文書の中で、原稿のカーソルに当たる段落へ動く。読み込み直後の文書にも使える。
+      カーソルの行の文字を含む段落を探し（同じ文字が何か所にもあれば、位置の割合に近いもの）、
+      見つからなければ、段落の数を割合で割って近い段落にする */
   private applyFraction(frac: number) {
     const doc = this.frame.contentDocument;
     if (!doc || !doc.body) return;
     const root: ParentNode = this.continuous ? (doc.getElementById(this.sectionId(this.name)) ?? doc) : doc;
-    const els = root.querySelectorAll('p, h1, h2, h3, h4, div.notes-title, figure, div.sep');
+    const els = Array.from(root.querySelectorAll<HTMLElement>('p, h1, h2, h3, h4, h5, h6, li, th, td, div.notes-title, figure, div.sep'))
+      .filter((e) => !e.querySelector('p, li, td'));   // 中に段落を持つ箱は除き、いちばん内側で合わせる
     if (!els.length) return;
-    const i = Math.min(els.length - 1, Math.max(0, Math.floor(frac * els.length)));
-    (els[i] as Element).scrollIntoView({ block: 'center', inline: 'center' });
+    let target: HTMLElement | null = null;
+    for (const nd of this.needles) {
+      let best = Infinity;
+      els.forEach((e, i) => {
+        if (!visibleText(e).includes(nd)) return;
+        const d = Math.abs((i + 0.5) / els.length - frac);
+        if (d < best) { best = d; target = e; }
+      });
+      if (target) break;
+    }
+    target ??= els[Math.min(els.length - 1, Math.max(0, Math.floor(frac * els.length)))];
+    const t = target as HTMLElement;
+    if (t === this.followed && inView(t, this.frame)) return;
+    this.followed = t;
+    t.scrollIntoView({ block: 'center', inline: 'center' });
+    flash(doc, t);
   }
 
   step(d: number) {
@@ -148,6 +170,7 @@ export class Preview {
       try { const w = this.frame.contentWindow!; pos = [w.scrollX, w.scrollY]; } catch { pos = null; }
     }
     this.current = f.name;
+    this.followed = null;
     this.frame.onload = () => {
       const doc = this.frame.contentDocument;
       if (!doc) return;
@@ -300,4 +323,38 @@ export class Preview {
     const f = this.book.files[this.index];
     return f ? this.html(f.xhtml) : null;
   }
+}
+
+/** 段落の見える文字（ルビの読みと空白を除く）。原稿の見える文字と比べるためのもの */
+function visibleText(e: Element): string {
+  let out = '';
+  const walk = (n: Node) => {
+    if (n.nodeType === 3) { out += n.nodeValue ?? ''; return; }
+    if (n.nodeType !== 1) return;
+    const tag = (n as Element).localName;
+    if (tag === 'rt' || tag === 'rp') return;
+    n.childNodes.forEach(walk);
+  };
+  walk(e);
+  return out.replace(/[\s\u3000]/g, '');
+}
+
+/** 段落が iframe の見えている所にあるか */
+function inView(e: Element, frame: HTMLIFrameElement): boolean {
+  const r = e.getBoundingClientRect();
+  const w = frame.clientWidth, h = frame.clientHeight;
+  return r.right > 0 && r.left < w && r.bottom > 0 && r.top < h;
+}
+
+/** 合わせた段落を、少しのあいだ薄く色づける */
+function flash(doc: Document, e: Element) {
+  if (!doc.getElementById('pv-follow-style')) {
+    const st = doc.createElement('style');
+    st.id = 'pv-follow-style';
+    st.textContent = '.pv-follow{background-color:rgba(244,195,65,.22);transition:background-color .6s;}';
+    doc.head?.append(st);
+  }
+  doc.querySelectorAll('.pv-follow').forEach((x) => x.classList.remove('pv-follow'));
+  e.classList.add('pv-follow');
+  setTimeout(() => e.classList.remove('pv-follow'), 1200);
 }

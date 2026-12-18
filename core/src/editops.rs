@@ -323,6 +323,24 @@ fn visible_chars(line: &str) -> Vec<(char, usize)> {
     out
 }
 
+/// プレビューを原稿のカーソルに合わせる手がかり。カーソルの行（見える文字がなければ、前の行）の
+/// 見える文字（注記・ルビの読み・空白を除く）の、先頭と末尾の数文字。見つからなければ空
+pub fn line_needles(text: &str, line: usize) -> Vec<String> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let mut n = line.min(lines.len());
+    while n >= 1 && line - n <= 50 {
+        let v: Vec<char> = visible_chars(lines[n - 1]).into_iter().map(|x| x.0).collect();
+        if !v.is_empty() {
+            let k = v.len().min(10);
+            let head: String = v[..k].iter().collect();
+            let tail: String = v[v.len() - k..].iter().collect();
+            return if head == tail { vec![head] } else { vec![head, tail] };
+        }
+        n -= 1;
+    }
+    Vec::new()
+}
+
 /// プレビューで押した文字（needle：押した所から後ろの数文字）が、原稿のどこにあるか。
 /// from〜to 行（1 から、to は含まない）の中を探し、(行, 列（UTF-16）) を返す。
 /// 見つからなければ、needle を短くしてもう一度探す
@@ -351,6 +369,16 @@ pub fn source_position(text: &str, from: usize, to: usize, needle: &str) -> Opti
 #[cfg(test)]
 mod outline_tests {
     use super::*;
+
+    #[test]
+    fn needles_skip_annotations_and_blank_lines() {
+        let t = "朝の庭［＃「朝の庭」は中見出し］\n\n　紫陽花《あじさい》が咲いた。雨上がりの庭は静かだ。\n［＃改ページ］";
+        assert_eq!(line_needles(t, 1), vec!["朝の庭"]);
+        assert_eq!(line_needles(t, 3), vec!["紫陽花が咲いた。雨上", "上がりの庭は静かだ。"]);
+        // 中身のない行は前の行
+        assert_eq!(line_needles(t, 4), line_needles(t, 3));
+        assert_eq!(line_needles(t, 2), vec!["朝の庭"]);
+    }
 
     #[test]
     fn page_marks_after_breaks() {
