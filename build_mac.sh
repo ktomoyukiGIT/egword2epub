@@ -35,6 +35,9 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ja.lproj"
 cp target/release/Egword2EPUB "$APP/Contents/MacOS/Egword2EPUB"
 cp mac/Info.plist "$APP/Contents/Info.plist"
+# 版の番号は desktop/Cargo.toml に合わせる
+VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/Cargo.toml | head -1)
+/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 printf '/* 日本語のアプリとして扱わせるためのもの */\n' > "$APP/Contents/Resources/ja.lproj/InfoPlist.strings"
 
 echo "== アイコン"
