@@ -4,7 +4,7 @@
 
 配色は「濃藍」です。見出し・目次は`#1F3A60`、補助色は`#5D6D83`、コード欄や表の淡色は`#EDF2F8`を使い、HTMLとPDFで統一しています。
 
-**[ガイド集を開く（HTML）](index.html)**
+**[ガイド集を開く（HTML）](index.html)**　ウェブでは <https://ktomoyukigit.github.io/egword2epub/manuals/> で読めます。
 
 | 文書 | 閲覧用 | 編集用 | 印刷用 |
 |---|---|---|---|

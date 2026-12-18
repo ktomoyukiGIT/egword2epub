@@ -56,6 +56,6 @@ export function menuSpec(commands: Record<string, Command>, isMac: boolean): Men
     c('view.pvNext'), c('view.pvPrev'), c('view.pvWindow'), c('view.reader'), sep, c('view.zoomIn'), c('view.zoomOut'),
     ...(isMac ? [] : [sep, c('view.appearance')])] });
   if (isMac) menus.push({ label: 'ウインドウ', items: [{ role: 'minimize' }, { role: 'fullscreen' }] });
-  menus.push({ label: 'ヘルプ', items: [c('help.docs'), c('help.home'), ...(isMac ? [] : [sep, c('help.about')])] });
+  menus.push({ label: 'ヘルプ', items: [c('help.manual'), c('help.docs'), c('help.home'), ...(isMac ? [] : [sep, c('help.about')])] });
   return menus;
 }

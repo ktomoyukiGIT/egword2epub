@@ -823,6 +823,7 @@ async function perform(a: Action) {
 
 const URL_DOCS = 'https://github.com/ktomoyukiGIT/egword2epub/blob/main/docs/annotations.md';
 const URL_HOME = 'https://github.com/ktomoyukiGIT/egword2epub#readme';
+const URL_MANUAL = 'https://ktomoyukigit.github.io/egword2epub/manuals/';
 const isWindows = /Win/.test(navigator.platform);
 const revealLabel = () => isMac ? 'Finder で表示' : isWindows ? 'エクスプローラーで表示' : 'テキストのフォルダを開く';
 const editorFocused = () => view.hasFocus;
@@ -877,6 +878,7 @@ const COMMANDS: Record<string, Command> = {
   'view.zoomIn': { label: '文字を大きく', run: () => zoom(1), key: 'Mod-=', keys: ['Mod-Shift-='] },
   'view.zoomOut': { label: '文字を小さく', run: () => zoom(-1), key: 'Mod--' },
   'view.appearance': { label: '表示の設定…', run: editAppearance, key: 'Mod-,' },
+  'help.manual': { label: '制作ガイド集（操作マニュアル・注記リファレンス）', run: () => platform.openExternal(URL_MANUAL) },
   'help.docs': { label: '注記の一覧（ウェブ）', run: () => platform.openExternal(URL_DOCS) },
   'help.home': { label: 'Egword2EPUB の説明（ウェブ）', run: () => platform.openExternal(URL_HOME) },
   'help.about': { label: 'Egword2EPUB について', run: about },
@@ -1008,6 +1010,7 @@ function wire() {
   auto.checked = autoPreview;
   auto.addEventListener('change', () => { autoPreview = auto.checked; store.set('autoPreview', autoPreview ? 'on' : 'off'); installMenu(); });
   document.querySelectorAll<HTMLButtonElement>('#tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab!)));
+  $('help-link').addEventListener('click', (e) => { e.preventDefault(); platform.openExternal(URL_MANUAL); });
   window.addEventListener('egword-open-external', (e) => platform.openExternal((e as CustomEvent).detail));
 
   // ⌘S などは、エディタの外にいても効くように

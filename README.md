@@ -1,7 +1,7 @@
 # Egword2EPUB
 
 **詳しい資料：［[操作マニュアル](docs/manuals/user-manual.md)］［[対応注記リファレンス](docs/manuals/annotation-reference.md)］［[egword Universal 2 事前編集ガイド](docs/manuals/egword-preparation.md)］**
-HTML・PDF・練習原稿・注記対応CSV・配布ZIPは、[制作ガイド集](docs/manuals/README.md)にまとめています。
+HTML・PDF・練習原稿・注記対応CSV・配布ZIPは、[制作ガイド集](docs/manuals/README.md)にまとめています（[ウェブで読む](https://ktomoyukigit.github.io/egword2epub/manuals/)）。
 
 <p align="center"><img src="desktop/icons/src/icon.svg" width="200" alt="Egword2EPUB のアイコン（縦書きの本文と脚注）"></p>
 

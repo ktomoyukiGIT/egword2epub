@@ -1,9 +1,9 @@
-# ブラウザ版（app/dist）を GitHub Pages に出す
+# ブラウザ版（app/dist）と制作ガイド集（docs/manuals → /manuals/）を GitHub Pages に出す
 name: pages
 on:
   push:
     branches: [main]
-    paths: ["app/dist/**", ".github/workflows/pages.yml"]
+    paths: ["app/dist/**", "docs/manuals/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -23,8 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: ブラウザ版とガイド集をまとめる
+        run: |
+          cp -r app/dist _site
+          cp -r docs/manuals _site/manuals
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: app/dist
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
