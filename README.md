@@ -320,7 +320,11 @@ lines = ["底本：……"]
 ./run_tests.sh
 ```
 
-このアプリは、作者が手元で使っていた Python 版を移したものです。テストでは、Python 版で変換した 75 例と設定の窓の 42 例（Python 版で記録したもの。記録に使ったスクリプトは Python 版とともに開発用の非公開リポジトリにあります）をやり直し、XHTML・目次・OPF・警告・zip の中身まで同じになるかを確かめます。
+テストでは次を確かめます。
+
+- egword が書き出した脚注・文末注を、書き出しの形ごとに正しく再現できるか（`core/tests/egword_notes.rs`）。このアプリでいちばん大事なところです。
+- 記録した変換の例（75 例）と設定の窓の 42 例をやり直し、XHTML・目次・OPF・警告・zip の中身まで同じになるか。例はもともと、作者が手元で使っていた Python 版で記録したもので、いまはこの版の出力の記録として扱います。出力を意図して変えたときは `cargo test -p egword_core --test parity -- --ignored update_records` で取り直し、差分を確かめてからコミットします。
+- CI では、見本から作った EPUB を EPUBCheck で検査し、画面の型チェックと組み立ても行います。
 
 画面を作り直すとき（`app/src/` や `wasm/`・`core/` を変えたとき）は、Node.js と、Rust の WebAssembly の組み立て（`cargo install wasm-bindgen-cli --version 0.2.100`）が要ります。wasm32 の標準ライブラリがなければ、`./build_wasm.sh` が自分で入れます（`rust-src` は要りません）。
 

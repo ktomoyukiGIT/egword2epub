@@ -1,7 +1,7 @@
 //! egword2epub の変換の本体（Rust 版）
 //!
-//! Python 版（egword2epub）と同じ規則で、青空文庫形式の注記のテキストを EPUB3 にする。
-//! 同じ入力からは Python 版と同じ XHTML・目次・OPF・警告を出す（tests/parity.rs で確かめる）。
+//! egword の書き出しテキスト（青空文庫形式の注記）を EPUB3 にする。もとは Python 版を移したもの。
+//! 記録した変換の例と同じ結果になるかを tests/parity.rs で、脚注・文末注の再現を tests/egword_notes.rs で確かめる。
 //! ファイルを読み書きしないので、コマンド・アプリ・ブラウザ（WebAssembly）のどれからでも使える。
 
 pub mod basics;

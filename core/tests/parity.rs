@@ -1,4 +1,9 @@
-//! Python 版のテストで記録した変換（記録のスクリプトは開発用リポジトリ）をやり直し、同じ結果になるか確かめる
+//! 記録した変換の例（tests/fixtures/fixtures.json）をやり直し、同じ結果になるか確かめる。
+//!
+//! 記録は、もとは Python 版で取ったもの。いまはこの版の出力の記録として扱う。
+//! 出力を意図して変えたときは、次で記録を取り直し、差分（git diff）を見て確かめてからコミットする。
+//!   cargo test -p egword_core --test parity -- --ignored update_records
+//! ただし脚注・文末注の出力が変わるときは、必ず先に知らせること（tests/egword_notes.rs も見る）。
 
 use base64::Engine;
 use egword_core::context::{build_systems, Context, Table, Value};
@@ -8,8 +13,7 @@ use serde_json::Value as J;
 use std::path::{Path, PathBuf};
 
 fn fixtures() -> Vec<J> {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fixtures.json");
-    serde_json::from_str::<J>(&std::fs::read_to_string(p).unwrap()).unwrap().as_array().unwrap().clone()
+    serde_json::from_str::<J>(&std::fs::read_to_string(records_path()).unwrap()).unwrap().as_array().unwrap().clone()
 }
 
 fn to_toml(v: &J) -> Value {
@@ -29,11 +33,6 @@ fn to_table(v: &J) -> Table {
 
 fn warnings_json(ws: &[Warning]) -> Vec<Vec<String>> { ws.iter().map(|w| vec![w.file.clone(), w.message.clone()]).collect() }
 
-fn expected_warnings(r: &J) -> Vec<Vec<String>> {
-    r["warnings"].as_array().unwrap().iter()
-        .map(|w| w.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()).collect()
-}
-
 fn make_ctx<'a>(r: &J, images: &'a dyn ImageSource) -> Context<'a> {
     let conf = to_table(&r["conf"]);
     let mut ctx = Context::new(images, build_systems(&conf).unwrap());
@@ -48,45 +47,6 @@ fn make_ctx<'a>(r: &J, images: &'a dyn ImageSource) -> Context<'a> {
         }
     }
     ctx
-}
-
-#[test]
-fn inline_same_as_python() {
-    let mut n = 0;
-    let imgs = DirImages(PathBuf::from("."));
-    for r in fixtures().iter().filter(|r| r["type"] == "inline") {
-        let mut ctx = make_ctx(r, &imgs);
-        let out = inline(&mut ctx, r["text"].as_str().unwrap(), RenderPos { pos: r["pos"].as_u64().unwrap() as usize, mode: r["mode"].as_str().unwrap() });
-        assert_eq!(out, r["out"].as_str().unwrap(), "行：{}", r["text"]);
-        assert_eq!(warnings_json(&ctx.warnings), expected_warnings(r), "警告：{}", r["text"]);
-        n += 1;
-    }
-    assert!(n > 20);
-}
-
-#[test]
-fn lines_same_as_python() {
-    let mut n = 0;
-    let imgs = DirImages(PathBuf::from("."));
-    for r in fixtures().iter().filter(|r| r["type"] == "lines") {
-        let mut ctx = make_ctx(r, &imgs);
-        let lines: Vec<String> = r["lines"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
-        let out = egword_core::blocks::lines_html(&mut ctx, &lines, RenderPos { pos: r["pos"].as_u64().unwrap() as usize, mode: r["mode"].as_str().unwrap() });
-        assert_eq!(out, r["out"].as_str().unwrap(), "頁：{:?}", lines);
-        assert_eq!(warnings_json(&ctx.warnings), expected_warnings(r), "警告：{:?}", lines);
-        let hs: Vec<Vec<String>> = ctx.headings.iter()
-            .map(|h| vec![h.pos.to_string(), h.level.to_string(), h.title.clone(), h.file.clone(), h.anchor.clone()]).collect();
-        let exp: Vec<Vec<String>> = r["headings"].as_array().unwrap().iter()
-            .map(|h| h.as_array().unwrap().iter().map(|x| match x { J::String(s) => s.clone(), o => o.to_string() }).collect()).collect();
-        assert_eq!(hs, exp, "見出し：{:?}", lines);
-        n += 1;
-    }
-    assert!(n > 5);
-}
-
-fn strip_landmarks(s: &str) -> String {
-    let re = fancy_regex::Regex::new("\n<nav epub:type=\"landmarks\".*?</nav>").unwrap();
-    re.replace_all(s, "").into_owned()
 }
 
 fn norm_opf(s: &str) -> String {
@@ -115,56 +75,126 @@ fn convert_like_cli(dir: &Path, src: &Path, config: Option<&Path>, css: Option<&
     build_book(&input).map_err(|e| e.0)
 }
 
-#[test]
-fn convert_same_as_python() {
+fn records_path() -> PathBuf { Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/fixtures.json") }
+
+fn render_pos(r: &J) -> RenderPos<'_> { RenderPos { pos: r["pos"].as_u64().unwrap() as usize, mode: r["mode"].as_str().unwrap() } }
+
+/// 行内の例をやり直した結果（記録と同じ形）
+fn run_inline(r: &J) -> serde_json::Map<String, J> {
+    let imgs = DirImages(PathBuf::from("."));
+    let mut ctx = make_ctx(r, &imgs);
+    let out = inline(&mut ctx, r["text"].as_str().unwrap(), render_pos(r));
+    let mut m = serde_json::Map::new();
+    m.insert("out".into(), J::String(out));
+    m.insert("warnings".into(), serde_json::to_value(warnings_json(&ctx.warnings)).unwrap());
+    m
+}
+
+/// 一頁の例をやり直した結果
+fn run_lines(r: &J) -> serde_json::Map<String, J> {
+    let imgs = DirImages(PathBuf::from("."));
+    let mut ctx = make_ctx(r, &imgs);
+    let lines: Vec<String> = r["lines"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+    let out = egword_core::blocks::lines_html(&mut ctx, &lines, render_pos(r));
+    let hs: Vec<J> = ctx.headings.iter()
+        .map(|h| serde_json::json!([h.pos, h.level, h.title, h.file, h.anchor])).collect();
+    let mut m = serde_json::Map::new();
+    m.insert("out".into(), J::String(out));
+    m.insert("warnings".into(), serde_json::to_value(warnings_json(&ctx.warnings)).unwrap());
+    m.insert("headings".into(), J::Array(hs));
+    m
+}
+
+/// 変換全体の例をやり直した結果
+fn run_convert(i: usize, r: &J) -> serde_json::Map<String, J> {
     let b64 = base64::engine::general_purpose::STANDARD;
+    let dir = std::env::temp_dir().join(format!("egword-records-{}-{}", std::process::id(), i));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src = dir.join(r["src_name"].as_str().unwrap());
+    std::fs::write(&src, b64.decode(r["src"].as_str().unwrap()).unwrap()).unwrap();
+    if let Some(imgs) = r["images"].as_object() {
+        for (name, data) in imgs { std::fs::write(dir.join(name), b64.decode(data.as_str().unwrap()).unwrap()).unwrap(); }
+    }
+    let config = r["config"].as_str().map(|c| { let p = dir.join("book.toml"); std::fs::write(&p, c).unwrap(); p });
+    let css = r["css"].as_str().map(|c| { let p = dir.join("given.css"); std::fs::write(&p, c).unwrap(); p });
+    let mut m = serde_json::Map::new();
+    match convert_like_cli(&dir, &src, config.as_deref(), css.as_deref()) {
+        Err(e) => { m.insert("error".into(), J::String(e)); }
+        Ok(book) => {
+            let files: Vec<J> = book.files.iter().map(|f| serde_json::json!([f.name, f.xhtml, f.kind])).collect();
+            m.insert("files".into(), J::Array(files));
+            m.insert("nav".into(), J::String(book.nav_xhtml.clone()));
+            m.insert("opf".into(), J::String(norm_opf(&book.opf)));
+            m.insert("css_out".into(), J::String(book.css.clone()));
+            m.insert("warnings".into(), serde_json::to_value(warnings_json(&book.warnings)).unwrap());
+            m.insert("images_used".into(), serde_json::to_value(&book.images).unwrap());
+            m.insert("cover".into(), book.cover.clone().map(J::String).unwrap_or(J::Null));
+            let sp: serde_json::Map<String, J> = book.src_pages.iter().map(|(k, v)| (k.clone(), J::from(*v))).collect();
+            m.insert("src_pages".into(), J::Object(sp));
+            m.insert("encoding_out".into(), J::String(book.encoding.clone()));
+            m.insert("zip_names".into(), serde_json::to_value(zip_names(&book.to_epub(&DirImages(dir.clone())))).unwrap());
+        }
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+    m
+}
+
+fn label(r: &J) -> String {
+    match r["type"].as_str().unwrap() {
+        "convert" => {
+            let b64 = base64::engine::general_purpose::STANDARD;
+            String::from_utf8_lossy(&b64.decode(r["src"].as_str().unwrap()).unwrap()).chars().take(40).collect()
+        }
+        "lines" => format!("{:?}", r["lines"]),
+        _ => r["text"].to_string(),
+    }
+}
+
+/// 記録と比べる。OPF は識別子と日時を除いて比べる
+fn check(kind: &str, run: impl Fn(usize, &J) -> serde_json::Map<String, J>) -> usize {
     let mut n = 0;
-    for (i, r) in fixtures().iter().enumerate().filter(|(_, r)| r["type"] == "convert") {
-        let dir = std::env::temp_dir().join(format!("egword-parity-{}-{}", std::process::id(), i));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let src = dir.join(r["src_name"].as_str().unwrap());
-        std::fs::write(&src, b64.decode(r["src"].as_str().unwrap()).unwrap()).unwrap();
-        if let Some(imgs) = r["images"].as_object() {
-            for (name, data) in imgs { std::fs::write(dir.join(name), b64.decode(data.as_str().unwrap()).unwrap()).unwrap(); }
+    for (i, r) in fixtures().iter().enumerate().filter(|(_, r)| r["type"] == kind) {
+        let got = run(i, r);
+        for (k, v) in &got {
+            let want = if k == "opf" { J::String(norm_opf(r[k].as_str().unwrap_or(""))) } else { r[k].clone() };
+            assert_eq!(v, &want, "{} {}（{}）：{}", kind, i, k, label(r));
         }
-        let config = r["config"].as_str().map(|c| { let p = dir.join("book.toml"); std::fs::write(&p, c).unwrap(); p });
-        let css = r["css"].as_str().map(|c| { let p = dir.join("given.css"); std::fs::write(&p, c).unwrap(); p });
-        let label = format!("変換 {}：{}", i, String::from_utf8_lossy(&b64.decode(r["src"].as_str().unwrap()).unwrap()).chars().take(40).collect::<String>());
-        let result = convert_like_cli(&dir, &src, config.as_deref(), css.as_deref());
-        if let Some(err) = r["error"].as_str() {
-            assert_eq!(result.err().as_deref(), Some(err), "{}", label);
-            n += 1;
-            continue;
-        }
-        let book = result.unwrap_or_else(|e| panic!("{}：{}", label, e));
-        let files: Vec<Vec<String>> = book.files.iter().map(|f| vec![f.name.clone(), f.xhtml.clone(), f.kind.clone()]).collect();
-        let exp: Vec<Vec<String>> = r["files"].as_array().unwrap().iter()
-            .map(|f| f.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()).collect();
-        assert_eq!(files.iter().map(|f| &f[0]).collect::<Vec<_>>(), exp.iter().map(|f| &f[0]).collect::<Vec<_>>(), "ファイル名：{}", label);
-        for (a, b) in files.iter().zip(exp.iter()) { assert_eq!(a, b, "{}：{}", label, a[0]); }
-        // 道しるべ（landmarks）は Python 版のあとで足したもの。目次の部分だけを比べる（道しるべは tests/landmarks.rs）
-        assert_eq!(strip_landmarks(&book.nav_xhtml), r["nav"].as_str().unwrap(), "nav：{}", label);
-        assert_eq!(norm_opf(&book.opf), norm_opf(r["opf"].as_str().unwrap()), "opf：{}", label);
-        assert_eq!(book.css, r["css_out"].as_str().unwrap(), "css：{}", label);
-        assert_eq!(warnings_json(&book.warnings), expected_warnings(r), "警告：{}", label);
-        let imgs: Vec<String> = r["images_used"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
-        assert_eq!(book.images, imgs, "画像：{}", label);
-        assert_eq!(book.cover.as_deref(), r["cover"].as_str(), "表紙：{}", label);
-        let sp: Vec<(String, usize)> = r["src_pages"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_u64().unwrap() as usize)).collect();
-        let mut mine: Vec<(String, usize)> = book.src_pages.iter().map(|(k, v)| (k.clone(), *v)).collect();
-        let mut sp2 = sp.clone();
-        mine.sort(); sp2.sort();
-        assert_eq!(mine, sp2, "頁：{}", label);
-        assert_eq!(book.encoding, r["encoding_out"].as_str().unwrap(), "文字コード：{}", label);
-        // 書き出した zip の中の名前
-        let names = zip_names(&book.to_epub(&DirImages(dir.clone())));
-        let exp_names: Vec<String> = r["zip_names"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().into()).collect();
-        assert_eq!(names, exp_names, "zip：{}", label);
-        let _ = std::fs::remove_dir_all(&dir);
+        if !got.contains_key("error") { assert!(r.get("error").is_none(), "{} {}：記録では誤りになるはずだった：{}", kind, i, label(r)); }
         n += 1;
     }
-    assert!(n > 20);
+    n
+}
+
+#[test]
+fn inline_same_as_records() { assert!(check("inline", |_, r| run_inline(r)) > 20); }
+
+#[test]
+fn lines_same_as_records() { assert!(check("lines", |_, r| run_lines(r)) > 5); }
+
+#[test]
+fn convert_same_as_records() { assert!(check("convert", run_convert) > 20); }
+
+/// 記録を、この版の出力で取り直す（ふだんは動かさない）
+#[test]
+#[ignore]
+fn update_records() {
+    let mut all = fixtures();
+    for (i, r) in all.iter_mut().enumerate() {
+        let got = match r["type"].as_str().unwrap() {
+            "inline" => run_inline(r),
+            "lines" => run_lines(r),
+            "convert" => run_convert(i, r),
+            _ => continue,
+        };
+        let obj = r.as_object_mut().unwrap();
+        if got.contains_key("error") {
+            for k in ["files", "nav", "opf", "css_out", "warnings", "images_used", "cover", "src_pages", "encoding_out", "zip_names"] { obj.remove(k); }
+        } else { obj.remove("error"); }
+        for (k, v) in got { obj.insert(k, v); }
+    }
+    let text = serde_json::to_string(&J::Array(all)).unwrap();
+    std::fs::write(records_path(), text).unwrap();
 }
 
 /// zip の中央ディレクトリから名前を読む（並べて返す）
