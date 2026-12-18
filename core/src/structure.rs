@@ -319,6 +319,21 @@ pub fn build_pages(ctx: &mut Context, raw: &str, pages: &[&str], opts: &Table, f
     }
     let plan = pl.plan.clone();
 
+    // 相互参照の参照先（［＃参照先：ID］）が、どのファイルに入るか。二度あるものは、どちらも使わない
+    let mut dup: Vec<String> = Vec::new();
+    for e in plan.iter().filter(|e| e.kind == "text") {
+        for l in e.text.split('\n') {
+            if let Some(m) = ANCHOR_RE.fullmatch(py_strip(l)) {
+                let id = g(&m, 1).unwrap().to_string();
+                if ctx.link_targets.insert(id.clone(), e.fn_.clone()).is_some() { dup.push(id); }
+            }
+        }
+    }
+    for id in dup {
+        ctx.link_targets.remove(&id);
+        ctx.warn(format!("参照先「{}」が二つ以上ある（リンクにしなかった）", id));
+    }
+
     let mut blocks = std::collections::HashMap::new();
     for (pos, e) in plan.iter().enumerate() {
         if e.kind == "notes" {

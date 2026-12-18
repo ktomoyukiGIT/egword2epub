@@ -13,6 +13,11 @@ static XH_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("((?:Ｘ|X)\\s*[：:]\\s*)
 static POSTFIX_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」[はに](.+)"));
 /// ［＃「X」に「Y」のルビ］［＃「X」の左に「Y」のルビ］［＃「X」に「ママ」の注記］
 static NOTE_RUBY_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」(の左)?に「([^」]+)」の(ルビ|注記)"));
+/// ［＃参照（ID）：表示］［＃外部リンク（URL）：表示］（SoraEPUB の拡張）
+static XREF_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("参照（([A-Za-z0-9_\\-]{1,64})）：(.+)"));
+static EXTLINK_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("外部リンク（(https?://[A-Za-z0-9\\-._~:/?#\\[\\]@!$&'()*+,;=%]+)）：(.+)"));
+/// リンクは Span の class にこの印で href を入れておく（分けたり包んだりは Span と同じに扱える）
+pub const LINK_MARK: char = '\u{E003}';
 /// 範囲を包んだ印（このあとルビに置き換える）
 const RUBY_MARK: &str = "\u{E002}";
 pub static SIZE_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new(SIZE_PATTERN));
@@ -188,6 +193,24 @@ fn mark_to_ruby(nodes: Vec<Node>, rt: &str, left: bool, cls: &str) -> Vec<Node> 
 }
 
 fn annotation(ctx: &mut Context, mut nodes: Vec<Node>, body: &str) -> Vec<Node> {
+    if let Some(m) = XREF_RE.fullmatch(body) {
+        let (id, text) = (g(&m, 1).unwrap(), g(&m, 2).unwrap());
+        match ctx.link_targets.get(id).cloned() {
+            Some(file) => nodes.push(Node::Span(format!("{}{}#xref-{}{}xref", LINK_MARK, file, id, LINK_MARK), vec![Node::Text(text.into())])),
+            None => {
+                ctx.warn(format!("参照「{}」の参照先（［＃参照先：{}］）がない（リンクにしなかった）", id, id));
+                push_text(&mut nodes, text);
+            }
+        }
+        return nodes;
+    }
+    if let Some(m) = EXTLINK_RE.fullmatch(body) {
+        nodes.push(Node::Span(format!("{}{}{}ext", LINK_MARK, g(&m, 1).unwrap(), LINK_MARK), vec![Node::Text(g(&m, 2).unwrap().into())]));
+        return nodes;
+    }
+    if body.starts_with("参照（") || body.starts_with("外部リンク（") {
+        ctx.warn(format!("リンクの書き方が読めない（ID は半角英数字・_・- の 64 字まで、URL は http:// か https:// で始まる半角）：［＃{}］", body));
+    }
     if let Some(m) = NOTE_RUBY_RE.fullmatch(body) {
         let target = g(&m, 1).unwrap();
         let left = g(&m, 2).is_some();
@@ -370,6 +393,15 @@ pub fn render_inline(ctx: &mut Context, nodes: &[Node], rp: RenderPos) -> String
             Node::Ruby(base, rt) => {
                 let b = render_inline(ctx, base, rp);
                 out.push_str(&format!("<ruby>{}<rt>{}</rt></ruby>", b, esc_nq(rt)));
+            }
+            Node::Span(cls, c) if cls.starts_with(LINK_MARK) => {
+                // リンクの中は自動リンクにしない
+                let mut parts = cls[LINK_MARK.len_utf8()..].splitn(2, LINK_MARK);
+                let (href, kind) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
+                let saved = std::mem::take(&mut ctx.autolink);
+                let b = render_inline(ctx, c, rp);
+                ctx.autolink = saved;
+                out.push_str(&format!("<a class=\"{}\" href=\"{}\">{}</a>", kind, esc(href), b));
             }
             Node::Span(cls, c) => {
                 let b = render_inline(ctx, c, rp);

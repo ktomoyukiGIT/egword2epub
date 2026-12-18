@@ -23,6 +23,7 @@ static SPEC_BOTTOM: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("地から{
 static SPEC_WIDTH: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("{}字詰め", N)));
 /// 一行の行頭に置く、揃え・字詰めの注記（［＃左揃え］［＃２０字詰め］など）
 static MARK_ALIGN: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("［＃(左揃え|右揃え|両端揃え|地付き揃え|{}字詰め)］", N)));
+pub static ANCHOR_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃参照先：([A-Za-z0-9_\\-]{1,64})］"));
 static CAPTION_LINE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃キャプション］(.*)［＃キャプション終わり］"));
 static MARK_COMBO: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃([^］「]*、[^］]*)］"));
 static MARK_ONE: LazyLock<Rx> = LazyLock::new(|| Rx::new(&format!("［＃(地付き|地から{}字上げ|(?:天から)?{}字下げ)］", N, N)));
@@ -274,6 +275,37 @@ fn attach_caption(ctx: &mut Context, target: &mut Vec<Block>, lines: &[String]) 
     target.push(Block::Div { cls: "caption".into(), children });
 }
 
+/// 箇条書き・番号付きリスト・表の範囲（始まりの行 → (種類, 終わりの行)）
+fn range_kind(s: &str) -> Option<(&'static str, &'static str)> {
+    Some(match s {
+        "［＃ここから箇条書き］" => ("ul", "［＃ここで箇条書き終わり］"),
+        "［＃ここから番号付きリスト］" => ("ol", "［＃ここで番号付きリスト終わり］"),
+        "［＃ここから表］" => ("table", "［＃ここで表終わり］"),
+        "［＃ここから表、先頭行は見出し］" => ("table-h", "［＃ここで表終わり］"),
+        _ => return None,
+    })
+}
+
+/// 範囲（リスト・表）の行を要素にする。表の列の数がそろわないときは、ふつうの段落にして警告する
+fn parse_range(ctx: &mut Context, kind: &str, lines: &[String], block: Option<&BlockSpec>) -> Vec<Block> {
+    if kind == "ul" || kind == "ol" {
+        let items = lines.iter().map(|l| {
+            let t = py_strip(l);
+            if t.is_empty() { None } else { Some(parse_inline(ctx, t)) }
+        }).collect::<Vec<_>>();
+        if items.iter().all(|i| i.is_none()) { ctx.warn("箇条書き・番号付きリストの中に項目がない"); return vec![]; }
+        return vec![Block::List { ordered: kind == "ol", items }];
+    }
+    let cells: Vec<Vec<&str>> = lines.iter().filter(|l| !l.is_empty()).map(|l| l.split('\t').collect()).collect();
+    let n = cells.first().map(|r| r.len()).unwrap_or(0);
+    if n == 0 || cells.iter().any(|r| r.len() != n) {
+        ctx.warn("表の行ごとの列（タブで区切ったもの）の数がそろっていないので、表にしなかった");
+        return lines.iter().map(|l| if py_strip(l).is_empty() { Block::Blank } else { parse_para(ctx, &l.replace('\t', "　"), block, "") }).collect();
+    }
+    let rows = cells.iter().map(|r| r.iter().map(|c| parse_inline(ctx, py_strip(c))).collect()).collect();
+    vec![Block::Table { header: kind == "table-h", rows }]
+}
+
 /// 一頁ぶんの行を段落要素の並びに
 pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
     let mut a = 0;
@@ -290,6 +322,8 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
     // 開いている箱（地付き揃え・罫囲み）
     let mut groups: Vec<(Vec<String>, Vec<Block>)> = Vec::new();
     let mut caption: Option<Vec<String>> = None;
+    // 開いているリスト・表 (種類, 終わりの行, 中の行)
+    let mut range: Option<(&'static str, &'static str, Vec<String>)> = None;
     let mut head_block: Option<i64> = None;
     macro_rules! target { () => { match yoko.as_mut() { Some(y) => y, None => match groups.last_mut() { Some((_, v)) => v, None => &mut root } } }; }
     macro_rules! append { ($x:expr) => {{ let v = $x; target!().push(v) }}; }
@@ -309,6 +343,18 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
             continue;
         }
         if let Some(c) = caption.as_mut() { c.push(l.clone()); continue; }
+        if let Some((kind, close, rl)) = range.as_mut() {
+            if s == *close {
+                let (kind, rl) = (*kind, std::mem::take(rl));
+                range = None;
+                for b in parse_range(ctx, kind, &rl, block.as_ref()) { append!(b); }
+            } else {
+                rl.push(l.clone());
+            }
+            continue;
+        }
+        if let Some((kind, close)) = range_kind(s) { range = Some((kind, close, Vec::new())); continue; }
+        if let Some(m) = ANCHOR_RE.fullmatch(s) { append!(Block::Anchor(g(&m, 1).unwrap().to_string())); continue; }
         if let Some(m) = CAPTION_LINE.fullmatch(s) {
             let one = vec![g(&m, 1).unwrap().to_string()];
             let t = target!();
@@ -381,6 +427,10 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
         let p = parse_para(ctx, &line, block.as_ref(), "");
         append!(p);
     }
+    if let Some((kind, close, rl)) = range {
+        ctx.warn(format!("{} がなく、頁の終わりまで閉じていない（頁の終わりで閉じた）", close));
+        for b in parse_range(ctx, kind, &rl, block.as_ref()) { append!(b); }
+    }
     if let Some(c) = caption {
         ctx.warn("［＃ここからキャプション］が頁の終わりまで閉じていない（頁の終わりで閉じた）");
         let t = target!();
@@ -451,6 +501,46 @@ pub fn render_block(ctx: &mut Context, b: &Block, rp: RenderPos) -> String {
             } else {
                 format!("<div class=\"sep\" style=\"height:{}em;border-left:{} {} currentColor;\"></div>", length, width, st)
             }
+        }
+        Block::Anchor(id) => format!("<div class=\"anchor\" id=\"xref-{}\"></div>", esc(id)),
+        Block::List { ordered, items } => {
+            let tag = if *ordered { "ol" } else { "ul" };
+            let mut n = 0;
+            let mut out = format!("<{} class=\"list\">", tag);
+            for it in items {
+                match it {
+                    None => out.push_str("<li class=\"gap\">　</li>"),
+                    Some(nodes) => {
+                        let body = render_inline(ctx, nodes, rp);
+                        if *ordered {
+                            n += 1;
+                            out.push_str(&format!("<li value=\"{n}\"><span class=\"lnum\"><span class=\"tcy\">{n}</span>．</span>{}</li>", body, n = n));
+                        } else {
+                            out.push_str(&format!("<li><span class=\"lmark\">・</span>{}</li>", body));
+                        }
+                    }
+                }
+            }
+            out.push_str(&format!("</{}>", tag));
+            out
+        }
+        Block::Table { header, rows } => {
+            let mut out = String::from("<table class=\"tbl\">");
+            for (i, r) in rows.iter().enumerate() {
+                let th = *header && i == 0;
+                if th { out.push_str("<thead>"); }
+                if i == usize::from(*header) { out.push_str("<tbody>"); }
+                out.push_str("<tr>");
+                for c in r {
+                    let b = render_inline(ctx, c, rp);
+                    if th { out.push_str(&format!("<th scope=\"col\">{}</th>", b)); } else { out.push_str(&format!("<td>{}</td>", b)); }
+                }
+                out.push_str("</tr>");
+                if th { out.push_str("</thead>"); }
+            }
+            if rows.len() > usize::from(*header) { out.push_str("</tbody>"); }
+            out.push_str("</table>");
+            out
         }
         Block::Missing { fname, caption } =>
             format!("<p class=\"missing\">［図版未着：{}］{}</p>", esc(fname), esc_nq(&caption.replace('／', " "))),

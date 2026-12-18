@@ -84,3 +84,13 @@ div.chisoroe { text-align: end; text-indent: 0; margin-top: 2em; }
 div.chisoroe-in { display: inline-block; text-align: start; }
 /* 範囲のキャプションで、付ける図版がないもの */
 div.caption p { font-size: 0.85em; text-indent: 0; }
+/* 箇条書き・番号付きリスト（［＃ここから箇条書き］…）：印と番号は文字で置き、折り返しは項目の頭に揃える */
+.list { margin: 0; padding: 0; }
+.list li { list-style: none; text-indent: -1em; margin-top: 1em; }
+ol.list li { text-indent: -2em; margin-top: 2em; }
+.list li.gap { text-indent: 0; }
+/* 表（［＃ここから表］…）：縦書きの本でも横組みで */
+table.tbl { writing-mode: horizontal-tb; -webkit-writing-mode: horizontal-tb; -epub-writing-mode: horizontal-tb; border-collapse: collapse; margin: 1em auto; max-width: 32em; line-height: 1.5; }
+table.tbl th, table.tbl td { border: 1px solid currentColor; padding: 0.2em 0.5em; text-align: start; vertical-align: top; }
+/* 相互参照（［＃参照（ID）：表示］） */
+a.xref { text-decoration: none; }

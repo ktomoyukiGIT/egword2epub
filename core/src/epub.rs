@@ -67,6 +67,8 @@ h2.o-midashi, h3.naka-midashi, h4.ko-midashi { margin-left: 0; margin-top: 1em; 
 .yoko { margin: 1em 0; }
 div.chisoroe { margin-top: 0; margin-left: 2em; }
 div.kakomi { margin: 1em 0; }
+.list li { margin-top: 0; margin-left: 1em; }
+ol.list li { margin-top: 0; margin-left: 2em; }
 ";
 
 pub fn media_type(name: &str) -> Option<&'static str> {

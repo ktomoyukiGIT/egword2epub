@@ -129,3 +129,24 @@ fn figure_page_with_caption_range_stays_a_figure_page() {
     let x = page(&b, "p001.xhtml");
     assert!(x.contains("<body class=\"figpage\">") && x.contains("<figcaption>説明</figcaption>"), "{}", x);
 }
+
+#[test]
+fn lists_tables_and_links() {
+    let t = "［＃ここから箇条書き］\n一つ目\n\n二つ目\n［＃ここで箇条書き終わり］\n［＃ここから番号付きリスト］\n手順\n次\n［＃ここで番号付きリスト終わり］\n［＃ここから表、先頭行は見出し］\n項目\t内容\n作品\t見本\n［＃ここで表終わり］\n詳しくは［＃参照（fig-1）：図の説明］と［＃外部リンク（https://example.org/?a=1&b=2）：参考］。\n\u{0C}［＃参照先：fig-1］\n図の頁\n";
+    let b = build(t);
+    let x = page(&b, "p001.xhtml");
+    assert!(x.contains("<ul class=\"list\"><li><span class=\"lmark\">・</span>一つ目</li><li class=\"gap\">　</li><li><span class=\"lmark\">・</span>二つ目</li></ul>"), "{}", x);
+    assert!(x.contains("<li value=\"2\"><span class=\"lnum\"><span class=\"tcy\">2</span>．</span>次</li></ol>"), "{}", x);
+    assert!(x.contains("<table class=\"tbl\"><thead><tr><th scope=\"col\">項目</th><th scope=\"col\">内容</th></tr></thead><tbody><tr><td>作品</td><td>見本</td></tr></tbody></table>"), "{}", x);
+    assert!(x.contains("<a class=\"xref\" href=\"p002.xhtml#xref-fig-1\">図の説明</a>"), "{}", x);
+    assert!(x.contains("<a class=\"ext\" href=\"https://example.org/?a=1&amp;b=2\">参考</a>"), "{}", x);
+    assert!(page(&b, "p002.xhtml").contains("<div class=\"anchor\" id=\"xref-fig-1\"></div>"));
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn broken_table_and_missing_target_are_reported() {
+    let b = build("［＃ここから表］\na\tb\nc\n［＃ここで表終わり］\n［＃参照（nowhere）：どこ］\n");
+    let m = messages(&b).join("\n");
+    assert!(m.contains("列（タブで区切ったもの）の数がそろっていない") && m.contains("参照「nowhere」の参照先"), "{}", m);
+}

@@ -110,4 +110,10 @@ pub enum Block {
     Missing { fname: String, caption: String },
     Heading { level: i64, nodes: Vec<Node>, style: String, anchor: String },
     TocMark,
+    /// 箇条書き・番号付きリスト（SoraEPUB の拡張）。None は空の行（印も番号も付けない）
+    List { ordered: bool, items: Vec<Option<Vec<Node>>> },
+    /// 表（SoraEPUB の拡張）。header なら先頭の行が列の見出し
+    Table { header: bool, rows: Vec<Vec<Vec<Node>>> },
+    /// 相互参照の参照先（［＃参照先：ID］）
+    Anchor(String),
 }

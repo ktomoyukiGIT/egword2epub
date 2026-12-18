@@ -181,6 +181,8 @@ pub struct Context<'a> {
     pub src_pages: indexmap::IndexMap<String, usize>,
     pub src_lines: indexmap::IndexMap<String, usize>,
     pub token_re: Option<Rx>,
+    /// 相互参照の参照先（［＃参照先：ID］）の ID → 置かれたファイル
+    pub link_targets: HashMap<String, String>,
 }
 
 impl<'a> Context<'a> {
@@ -191,6 +193,7 @@ impl<'a> Context<'a> {
             pos: 0, horizontal: false, autolink: ["url", "mail"].iter().map(|s| s.to_string()).collect(),
             headings: vec![], toc_files: HashSet::new(), encoding: "utf-8".into(),
             src_pages: indexmap::IndexMap::new(), src_lines: indexmap::IndexMap::new(), token_re: None,
+            link_targets: HashMap::new(),
         }
     }
 
