@@ -7,6 +7,7 @@
 // 欄 ⇔ 設定の中身は Rust の conftoml（Python 版と同じ結果になることを確かめてある）。
 import * as core from '../pkg/egword_wasm.js';
 import { message } from './dialogs';
+import { el, type Attrs } from './dom';
 
 export interface Creator { name: string; role: string; file_as: string; src: number | null }
 export interface NoteForm { format: string; label: string; heading_lines: string }
@@ -38,13 +39,6 @@ const ROLES: [string, string][] = [['aut', '著'], ['trl', '訳'], ['edt', '編'
 const NOTE_FORMATS = ['※1', '＊1', '注1', '[1]', '1]', 'none'];
 const LINKS: [string, string][] = [['url', 'URL'], ['mail', 'メールアドレス'], ['x', 'X のアカウント（@名前）']];
 
-type Attrs = Record<string, string>;
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  for (const k of kids) e.append(k);
-  return e;
-}
 const today = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;

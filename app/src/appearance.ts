@@ -1,5 +1,6 @@
 // 表示の設定：エディタの書体・文字色・背景色、プレビューの倍率（SoraEPUB の appearance にならう）。
 // 読みにくい色の組み合わせ（明るさの比が 4.5 未満）なら、文字色を黒か白に直す
+import { el } from './dom';
 
 export interface Appearance { font: string; ink: string; paper: string; zoom: number }
 
@@ -52,13 +53,6 @@ export function applyAppearance(a: Appearance) {
 
 export function loadAppearance(raw: string | null): Appearance {
   try { return { ...DEFAULT_APPEARANCE, ...(JSON.parse(raw || '{}') as Partial<Appearance>) }; } catch { return { ...DEFAULT_APPEARANCE }; }
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  for (const k of kids) e.append(k);
-  return e;
 }
 
 /** 設定の窓。変えるたびに onChange を呼び（その場で見える）、閉じたら最後の設定を返す */

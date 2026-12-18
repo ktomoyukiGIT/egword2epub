@@ -97,11 +97,6 @@ pub fn opener(img: &str, title: &str) -> String {
     if title.trim().is_empty() { format!("［＃章扉（{}）］", img) } else { format!("［＃章扉（{}）：{}］", img, title) }
 }
 
-pub fn separator(style: &str) -> String {
-    // SoraEPUB・tomBinder と同じ「、」で区切る形で入れる（（…）の形も読める）
-    if style.is_empty() { "［＃区切り線］".into() } else { format!("［＃区切り線、{}］", style) }
-}
-
 /// 各頁の始まりの行番号（1 から）
 pub fn page_start_lines(text: &str) -> Vec<usize> {
     // CR を含むときは、改行をそろえてから数える（CR だけの改行は行の数が変わるため）
@@ -277,6 +272,8 @@ pub fn outline(text: &str) -> Vec<(i64, String, usize)> {
             }
             continue;
         }
+        // 注記のない行（ほとんどの行）は正規表現にかけない
+        if !line.contains("［＃") { continue; }
         if let Some(m) = OPENER_RE.search(line) {
             let t = g(&m, 2).map(plain_title).unwrap_or_default();
             out.push((0, if t.is_empty() { format!("（章扉：{}）", g(&m, 1).unwrap_or("")) } else { t }, n));

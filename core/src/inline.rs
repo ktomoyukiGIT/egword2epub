@@ -199,6 +199,17 @@ fn mark_to_ruby(nodes: Vec<Node>, rt: &str, left: bool, cls: &str) -> Vec<Node> 
     }).collect()
 }
 
+/// 後置注記の対象を、注記より前の同じ行から後ろ向きに探して包む。見つからなければ警告して None
+fn wrap_target(ctx: &mut Context, nodes: &[Node], target: &str, cls: &str) -> Option<Vec<Node>> {
+    match plain(nodes).rfind(target) {
+        Some(k) => Some(wrap(nodes, k, k + target.len(), cls)),
+        None => {
+            ctx.warn(format!("後置注記の対象「{}」が、注記より前の同じ行に見つからない", target));
+            None
+        }
+    }
+}
+
 fn annotation(ctx: &mut Context, mut nodes: Vec<Node>, body: &str) -> Vec<Node> {
     if let Some(m) = XREF_RE.fullmatch(body) {
         let (id, text) = (g(&m, 1).unwrap(), g(&m, 2).unwrap());
@@ -223,32 +234,22 @@ fn annotation(ctx: &mut Context, mut nodes: Vec<Node>, body: &str) -> Vec<Node> 
         let left = g(&m, 2).is_some();
         let rt = g(&m, 3).unwrap();
         let cls = if g(&m, 4) == Some("注記") { "chuki" } else { "" };
-        if let Some(k) = plain(&nodes).rfind(target) {
-            let wrapped = wrap(&nodes, k, k + target.len(), RUBY_MARK);
-            return mark_to_ruby(wrapped, rt, left, cls);
-        }
-        ctx.warn(format!("後置注記の対象「{}」が、注記より前の同じ行に見つからない", target));
-        return nodes;
+        return match wrap_target(ctx, &nodes, target, RUBY_MARK) {
+            Some(wrapped) => mark_to_ruby(wrapped, rt, left, cls),
+            None => nodes,
+        };
     }
     if let Some(pm) = POSTFIX_RE.fullmatch(body) {
         if let Some(cls) = decoration_class(g(&pm, 2).unwrap()) {
             let target = g(&pm, 1).unwrap();
-            if let Some(k) = plain(&nodes).rfind(target) {
-                return wrap(&nodes, k, k + target.len(), &cls);
-            }
-            ctx.warn(format!("後置注記の対象「{}」が、注記より前の同じ行に見つからない", target));
-            return nodes;
+            return wrap_target(ctx, &nodes, target, &cls).unwrap_or(nodes);
         }
     }
     // ［＃「X」の左に傍点］など
     if let Some(m) = LEFT_POSTFIX_RE.fullmatch(body) {
         if let Some(cls) = decoration_class(&format!("左に{}", g(&m, 2).unwrap())) {
             let target = g(&m, 1).unwrap();
-            if let Some(k) = plain(&nodes).rfind(target) {
-                return wrap(&nodes, k, k + target.len(), &cls);
-            }
-            ctx.warn(format!("後置注記の対象「{}」が、注記より前の同じ行に見つからない", target));
-            return nodes;
+            return wrap_target(ctx, &nodes, target, &cls).unwrap_or(nodes);
         }
     }
     if let Some(n) = crate::aozora::inline_annotation(ctx, &nodes, body) {

@@ -1,0 +1,61 @@
+// 命令の表から、キーの割り当てとアプリのメニューバーを作る（main.ts の命令の表を使う）
+import { PALETTE } from './palette';
+
+export interface Command { label: string; run: () => unknown; key?: string; keys?: string[]; check?: () => boolean }
+
+/** 'Mod-Shift-s' を修飾キーとキーに分ける */
+export function parseKey(k: string): { mods: string[]; key: string } {
+  const m = /^((?:(?:Mod|Alt|Shift)-)*)(.+)$/.exec(k)!;
+  return { mods: m[1].split('-').filter(Boolean), key: m[2] };
+}
+
+/** キーの書き方から命令の ID を引く表（注記の一覧でキーのあるものはルビ） */
+export function keyIndex(commands: Record<string, Command>): Map<string, string> {
+  const ix = new Map<string, string>();
+  for (const [id, c] of Object.entries(commands)) for (const k of [c.key, ...(c.keys ?? [])]) if (k) ix.set(k, id);
+  PALETTE.forEach((sec) => sec.items.forEach((it) => { if (it.key) ix.set(it.key, 'edit.ruby'); }));
+  return ix;
+}
+
+/** 押したキーを 'Mod-Shift-s' の形に */
+export function keyName(e: KeyboardEvent, isMac: boolean): string {
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  let k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === '+' || k === ';') k = '=';
+  return `${mod ? 'Mod-' : ''}${e.altKey ? 'Alt-' : ''}${e.shiftKey ? 'Shift-' : ''}${k}`;
+}
+
+/** メニューのショートカットの書き方（Tauri）に直す */
+export function accel(k?: string): string | undefined {
+  if (!k) return undefined;
+  const { mods, key } = parseKey(k);
+  const names: Record<string, string> = { '=': 'Equal', '-': 'Minus', ',': 'Comma', ArrowLeft: 'Left', ArrowRight: 'Right' };
+  return [...mods.map((m) => (m === 'Mod' ? 'CmdOrCtrl' : m)), names[key] ?? key.toUpperCase()].join('+');
+}
+
+export type MenuSpec = { id?: string; label?: string; accel?: string; role?: string; checked?: boolean; items?: MenuSpec[] };
+
+/** アプリのメニューバーの中身（注記のメニューは、左の注記の一覧から作る） */
+export function menuSpec(commands: Record<string, Command>, isMac: boolean): MenuSpec[] {
+  const sep: MenuSpec = { role: 'sep' };
+  const c = (id: string): MenuSpec => {
+    const cmd = commands[id];
+    return { id, label: cmd.label, accel: accel(cmd.key), checked: cmd.check ? cmd.check() : undefined };
+  };
+  const menus: MenuSpec[] = [];
+  if (isMac) menus.push({ label: 'Egword2EPUB', items: [c('help.about'), sep, c('view.appearance'), sep, { role: 'services' }, sep,
+    { role: 'hide' }, { role: 'hideOthers' }, { role: 'showAll' }, sep, { role: 'quit' }] });
+  menus.push({ label: 'ファイル', items: [c('file.new'), c('file.open'), sep, c('file.save'), c('file.saveAs'), sep,
+    c('file.images'), c('file.config'), c('file.editConfig'), sep, c('file.export'), sep, c('file.reveal'),
+    ...(isMac ? [] : [sep, c('file.quit')])] });
+  menus.push({ label: '編集', items: [{ ...c('edit.undo'), accel: 'CmdOrCtrl+Z' }, { ...c('edit.redo'), accel: 'Shift+CmdOrCtrl+Z' }, sep,
+    { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, sep, c('edit.find'), c('view.nextProblem'), c('view.prevProblem')] });
+  menus.push({ label: '注記', items: PALETTE.map((sec, si) => ({ label: sec.title, items: sec.items.map((it, ii) => ({
+    id: it.key ? 'edit.ruby' : `pal:${si}:${ii}`, label: it.label, accel: accel(it.key) })) })) });
+  menus.push({ label: '表示', items: [c('view.check'), sep, c('view.outline'), c('view.auto'), c('view.proof'), sep,
+    c('view.pvNext'), c('view.pvPrev'), c('view.pvWindow'), c('view.reader'), sep, c('view.zoomIn'), c('view.zoomOut'),
+    ...(isMac ? [] : [sep, c('view.appearance')])] });
+  if (isMac) menus.push({ label: 'ウインドウ', items: [{ role: 'minimize' }, { role: 'fullscreen' }] });
+  menus.push({ label: 'ヘルプ', items: [c('help.docs'), c('help.home'), ...(isMac ? [] : [sep, c('help.about')])] });
+  return menus;
+}

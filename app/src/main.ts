@@ -6,12 +6,14 @@ import init, * as core from '../pkg/egword_wasm.js';
 import { ask, askIndentBlock, askNumber, askText, choose, chooseImage, message } from './dialogs';
 import { Appearance, applyAppearance, loadAppearance, openAppearance } from './appearance';
 import { channel } from './channel';
+import { Command, keyIndex, keyName, menuSpec } from './commands';
 import { MenuEntry, showContextMenu } from './contextmenu';
 import { openConfigEditor } from './configform';
 import { createEditor, fontSize, fontTheme, resetDoc, setPageStarts } from './editor';
 import { Action, PALETTE } from './palette';
 import { ConfigFile, ImageSet, TextFile, basename, dirname, platform } from './platform';
-import { Preview } from './preview';
+import { OutlineItem, markOutline, renderOutline } from './outline';
+import { Preview, PreviewBook } from './preview';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = {
@@ -37,6 +39,7 @@ let config: ConfigFile | null = null;
 let pageStarts: number[] = [1];
 let problems: Problem[] = [];
 let built = false;
+let book: PreviewBook | null = null;   // 最後に変換した本（プレビュー・別の窓・通し読みで同じものを使う）
 let autoPreview = store.get('autoPreview') !== 'off';
 let showProof = store.get('proof') !== 'off';
 let fontPx = parseInt(store.get('fontPx') || '16', 10) || 16;
@@ -46,7 +49,6 @@ let pageTimer: number | undefined;
 let draftTimer: number | undefined;
 let appearance: Appearance = loadAppearance(store.get('appearance'));
 let showOutline = store.get('sidebar') === 'outline';
-let outlineItems: [number, string, number][] = [];
 let trail = -1;                 // 問題の帯で、いま見ている問題（なければ -1）
 let followLockUntil = 0;        // プレビューを押して原稿へ移った直後は、プレビューを動かし直さない
 let pvWindow = false;           // プレビューを別の窓に出しているか
@@ -182,39 +184,17 @@ function stepProblem(d: number) {
 // ================================================================ 目次の横欄
 
 function refreshOutline() {
-  outlineItems = core.outline(text()) as [number, string, number][];
-  const box = $('outline-list');
-  box.textContent = '';
-  if (!outlineItems.length) {
-    box.appendChild(Object.assign(document.createElement('p'), { className: 'empty', textContent: '章や見出しがまだありません。［＃章：題名］や見出しの注記を入れると、ここに並びます。' }));
-    return;
-  }
-  for (const [lv, title, line] of outlineItems) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = `ol ol${lv}`;
-    b.textContent = title;
-    b.title = `${line} 行`;
-    b.dataset.line = String(line);
-    b.addEventListener('click', () => {
-      const l = view.state.doc.line(Math.min(line, view.state.doc.lines));
-      view.dispatch({ selection: { anchor: l.from }, effects: EditorView.scrollIntoView(l.from, { y: 'start', yMargin: 40 }) });
-      view.focus();
-      if (isNarrow()) showTab('edit');
-    });
-    box.appendChild(b);
-  }
+  renderOutline($('outline-list'), core.outline(text()) as OutlineItem[], (line) => {
+    const l = view.state.doc.line(Math.min(line, view.state.doc.lines));
+    view.dispatch({ selection: { anchor: l.from }, effects: EditorView.scrollIntoView(l.from, { y: 'start', yMargin: 40 }) });
+    view.focus();
+    if (isNarrow()) showTab('edit');
+  });
   highlightOutline(view.state.doc.lineAt(view.state.selection.main.head).number);
 }
 
 function highlightOutline(line: number) {
-  if (!showOutline) return;
-  let cur: Element | null = null;
-  $('outline-list').querySelectorAll<HTMLElement>('button.ol').forEach((b) => {
-    b.classList.remove('on');
-    if (parseInt(b.dataset.line!, 10) <= line) cur = b;
-  });
-  (cur as HTMLElement | null)?.classList.add('on');
+  if (showOutline) markOutline($('outline-list'), line);
 }
 
 function setSidebar(outline: boolean) {
@@ -259,7 +239,7 @@ function sendImagesToWindow() {
 
 function sendBookToWindow() {
   if (!pvWindow || !built) return;
-  pvChannel.send({ type: 'book', data: { files: conv.files(), css: conv.css() } });
+  if (book) pvChannel.send({ type: 'book', data: book });
   if (lastPreviewFile) pvChannel.send({ type: 'show', data: { file: lastPreviewFile, frac: Math.max(0, lastPreviewFrac) } });
 }
 
@@ -305,7 +285,7 @@ function openReader() {
   }
   reader.zoom = appearance.zoom;
   if (images) reader.setImages(images.files);
-  reader.setBook({ files: conv.files(), css: conv.css() });
+  reader.setBook(book);
   // 目次（nav）から章の一覧を作る
   const sel = $('reader-toc') as HTMLSelectElement;
   sel.textContent = '';
@@ -339,6 +319,7 @@ function convert(): boolean {
     conv.build(t, encoding, config?.text ?? undefined, config?.css ?? undefined, title, nowIso());
   } catch (e) {
     built = false;
+    book = null;
     problems = [{ line: null, start: 0, end: 0, message: String(e) }];
     renderProblems();
     setStatus('変換できませんでした', true);
@@ -361,7 +342,8 @@ function convert(): boolean {
   renderProblems();
   setStatus(problems.length ? `問題 ${problems.length} 件` : '問題は見つかりませんでした');
   lastPreviewFile = ''; lastPreviewFrac = -1;   // 作り直したら、カーソルの位置へ動かし直す
-  preview.setBook({ files: conv.files(), css: conv.css() });
+  book = { files: conv.files(), css: conv.css() };
+  preview.setBook(book);
   sendBookToWindow();
   updatePosition();
   return true;
@@ -410,7 +392,7 @@ async function exportEpub() {
   const saved = await platform.saveEpub(name, bytes, doc);
   if (!saved) { setStatus('書き出しをやめました'); return; }
   const n = problems.length;
-  setStatus(`書き出しました：${basename(saved)}（${conv.files().length} ファイル、画像 ${conv.used_images().length} 点${shrunk ? `、うち ${shrunk} 点を縮小` : ''}）`);
+  setStatus(`書き出しました：${basename(saved)}（${book?.files.length ?? 0} ファイル、画像 ${conv.used_images().length} 点${shrunk ? `、うち ${shrunk} 点を縮小` : ''}）`);
   await message('EPUB を書き出しました', `${basename(saved)}\n` + (n ? `警告が ${n} 件あります。問題の一覧を見てください。` : '警告はありません。'));
 }
 
@@ -829,8 +811,6 @@ async function perform(a: Action) {
 
 // ================================================================ 命令（メニュー・ショートカット・右クリックで共通）
 
-interface Command { label: string; run: () => unknown; key?: string; keys?: string[]; check?: () => boolean }
-
 const URL_DOCS = 'https://github.com/ktomoyukiGIT/egword2epub/blob/main/docs/annotations.md';
 const URL_HOME = 'https://github.com/ktomoyukiGIT/egword2epub#readme';
 const isWindows = /Win/.test(navigator.platform);
@@ -895,23 +875,10 @@ const COMMANDS: Record<string, Command> = {
 /** ブラウザでは ⌘N などがブラウザの命令なので、アプリでだけ使う */
 function platformKey(k: string): string | undefined { return platform.kind === 'desktop' ? k : undefined; }
 
-function parseKey(k: string): { mods: string[]; key: string } {
-  const m = /^((?:(?:Mod|Alt|Shift)-)*)(.+)$/.exec(k)!;
-  return { mods: m[1].split('-').filter(Boolean), key: m[2] };
-}
-
-let keyIndex: Map<string, string> | null = null;
+let keys: Map<string, string> | null = null;
 function commandForKey(e: KeyboardEvent): string | null {
-  if (!keyIndex) {
-    keyIndex = new Map();
-    for (const [id, c] of Object.entries(COMMANDS)) for (const k of [c.key, ...(c.keys ?? [])]) if (k) keyIndex.set(k, id);
-    PALETTE.forEach((sec) => sec.items.forEach((it) => { if (it.key) keyIndex!.set(it.key, 'edit.ruby'); }));
-  }
-  const mod = isMac ? e.metaKey : e.ctrlKey;
-  let k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if (k === '+' || k === ';') k = '=';
-  const name = `${mod ? 'Mod-' : ''}${e.altKey ? 'Alt-' : ''}${e.shiftKey ? 'Shift-' : ''}${k}`;
-  return keyIndex.get(name) ?? null;
+  keys ??= keyIndex(COMMANDS);
+  return keys.get(keyName(e, isMac)) ?? null;
 }
 
 let lastRun = { id: '', src: '', t: 0 };
@@ -929,39 +896,11 @@ function runCommand(id: string, src: 'key' | 'menu' | 'ctx') {
   COMMANDS[id]?.run();
 }
 
-/** メニューのショートカットの書き方（Tauri）に直す */
-function accel(k?: string): string | undefined {
-  if (!k) return undefined;
-  const { mods, key } = parseKey(k);
-  const names: Record<string, string> = { '=': 'Equal', '-': 'Minus', ',': 'Comma', ArrowLeft: 'Left', ArrowRight: 'Right' };
-  return [...mods.map((m) => (m === 'Mod' ? 'CmdOrCtrl' : m)), names[key] ?? key.toUpperCase()].join('+');
-}
-
-/** アプリのメニューバーを作る（注記のメニューは、左の注記の一覧から作る） */
+/** アプリのメニューバーを作る */
 function installMenu() {
   if (platform.kind !== 'desktop') return;
-  type Spec = { id?: string; label?: string; accel?: string; role?: string; checked?: boolean; items?: Spec[] };
-  const sep: Spec = { role: 'sep' };
-  const c = (id: string): Spec => {
-    const cmd = COMMANDS[id];
-    return { id, label: cmd.label, accel: accel(cmd.key), checked: cmd.check ? cmd.check() : undefined };
-  };
-  const menus: Spec[] = [];
-  if (isMac) menus.push({ label: 'Egword2EPUB', items: [c('help.about'), sep, c('view.appearance'), sep, { role: 'services' }, sep,
-    { role: 'hide' }, { role: 'hideOthers' }, { role: 'showAll' }, sep, { role: 'quit' }] });
-  menus.push({ label: 'ファイル', items: [c('file.new'), c('file.open'), sep, c('file.save'), c('file.saveAs'), sep,
-    c('file.images'), c('file.config'), c('file.editConfig'), sep, c('file.export'), sep, c('file.reveal'),
-    ...(isMac ? [] : [sep, c('file.quit')])] });
-  menus.push({ label: '編集', items: [{ ...c('edit.undo'), accel: 'CmdOrCtrl+Z' }, { ...c('edit.redo'), accel: 'Shift+CmdOrCtrl+Z' }, sep,
-    { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, sep, c('edit.find'), c('view.nextProblem'), c('view.prevProblem')] });
-  menus.push({ label: '注記', items: PALETTE.map((sec, si) => ({ label: sec.title, items: sec.items.map((it, ii) => ({
-    id: it.key ? 'edit.ruby' : `pal:${si}:${ii}`, label: it.label, accel: accel(it.key) })) })) });
-  menus.push({ label: '表示', items: [c('view.check'), sep, c('view.outline'), c('view.auto'), c('view.proof'), sep,
-    c('view.pvNext'), c('view.pvPrev'), c('view.pvWindow'), c('view.reader'), sep, c('view.zoomIn'), c('view.zoomOut'),
-    ...(isMac ? [] : [sep, c('view.appearance')])] });
-  if (isMac) menus.push({ label: 'ウインドウ', items: [{ role: 'minimize' }, { role: 'fullscreen' }] });
-  menus.push({ label: 'ヘルプ', items: [c('help.docs'), c('help.home'), ...(isMac ? [] : [sep, c('help.about')])] });
-  (window as any).__TAURI__.core.invoke('install_menu', { menus }).catch((e: unknown) => console.warn('メニューを作れませんでした', e));
+  (window as any).__TAURI__.core.invoke('install_menu', { menus: menuSpec(COMMANDS, isMac) })
+    .catch((e: unknown) => console.warn('メニューを作れませんでした', e));
 }
 
 /** 右クリックのメニューの中身 */

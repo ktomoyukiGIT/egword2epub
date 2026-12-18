@@ -72,8 +72,10 @@ pub fn num(s: &str) -> i64 {
 /// Python の re に似せた正規表現
 pub struct Rx {
     pub re: Regex,
-    anchored: Regex,
-    full: Regex,
+    pattern: String,
+    // 先頭から・全体が当たるかを調べるときだけ使うので、初めて使うときに作る
+    anchored: std::sync::OnceLock<Regex>,
+    full: std::sync::OnceLock<Regex>,
 }
 
 impl Rx {
@@ -83,20 +85,24 @@ impl Rx {
 
     /// 使う人が書いた正規表現（設定の cover_image など）
     pub fn try_new(p: &str) -> Result<Rx, String> {
-        let build = |s: String| Regex::new(&s).map_err(|e| e.to_string());
         Ok(Rx {
-            re: build(p.to_string())?,
-            anchored: build(format!("\\A(?:{})", p))?,
-            full: build(format!("\\A(?:{})\\z", p))?,
+            re: Regex::new(p).map_err(|e| e.to_string())?,
+            pattern: p.to_string(),
+            anchored: std::sync::OnceLock::new(),
+            full: std::sync::OnceLock::new(),
         })
     }
 
+    // 元の式が読めたので、(?:…) で包んだものも必ず読める
+    fn anchored(&self) -> &Regex { self.anchored.get_or_init(|| Regex::new(&format!("\\A(?:{})", self.pattern)).unwrap()) }
+    fn full(&self) -> &Regex { self.full.get_or_init(|| Regex::new(&format!("\\A(?:{})\\z", self.pattern)).unwrap()) }
+
     pub fn search<'t>(&self, s: &'t str) -> Option<Captures<'t>> { self.re.captures(s).ok().flatten() }
     /// 先頭から当たるか（Python の re.match）
-    pub fn match_<'t>(&self, s: &'t str) -> Option<Captures<'t>> { self.anchored.captures(s).ok().flatten() }
+    pub fn match_<'t>(&self, s: &'t str) -> Option<Captures<'t>> { self.anchored().captures(s).ok().flatten() }
     /// 全体が当たるか（Python の re.fullmatch）
-    pub fn fullmatch<'t>(&self, s: &'t str) -> Option<Captures<'t>> { self.full.captures(s).ok().flatten() }
-    pub fn is_full(&self, s: &str) -> bool { self.full.is_match(s).unwrap_or(false) }
+    pub fn fullmatch<'t>(&self, s: &'t str) -> Option<Captures<'t>> { self.full().captures(s).ok().flatten() }
+    pub fn is_full(&self, s: &str) -> bool { self.full().is_match(s).unwrap_or(false) }
     pub fn finditer<'r, 't>(&'r self, s: &'t str) -> impl Iterator<Item = Captures<'t>> + 'r
     where 't: 'r {
         self.re.captures_iter(s).filter_map(|c| c.ok())

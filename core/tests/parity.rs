@@ -126,7 +126,7 @@ fn run_convert(i: usize, r: &J) -> serde_json::Map<String, J> {
             m.insert("files".into(), J::Array(files));
             m.insert("nav".into(), J::String(book.nav_xhtml.clone()));
             m.insert("opf".into(), J::String(norm_opf(&book.opf)));
-            m.insert("css_out".into(), J::String(book.css.clone()));
+            m.insert("css_out".into(), J::String(css_marks(&book.css)));
             m.insert("warnings".into(), serde_json::to_value(warnings_json(&book.warnings)).unwrap());
             m.insert("images_used".into(), serde_json::to_value(&book.images).unwrap());
             m.insert("cover".into(), book.cover.clone().map(J::String).unwrap_or(J::Null));
@@ -138,6 +138,23 @@ fn run_convert(i: usize, r: &J) -> serde_json::Map<String, J> {
     }
     let _ = std::fs::remove_dir_all(&dir);
     m
+}
+
+/// 同梱の CSS は記録に毎回写さず、印に置き換えて比べる（CSS そのものは css_is_default_plus_mode で確かめる）
+fn css_marks(css: &str) -> String {
+    css.replacen(DEFAULT_CSS, "〈同梱の CSS〉", 1).replacen(egword_core::epub::HORIZONTAL_CSS, "〈横書きの追加〉", 1)
+}
+
+#[test]
+fn css_is_default_plus_mode() {
+    // 設定のない変換の CSS は、同梱の CSS そのもの。横書きでは横書きの追加が後ろに付く
+    let conf = parse_config("").unwrap();
+    let input = ConvertInput { text: "本文\n", encoding: TextEncoding::Utf8, config: &conf, css: None, fallback_title: "t",
+                               images: &NoImages, modified: "2026-01-01T00:00:00Z" };
+    assert_eq!(css_marks(&build_book(&input).unwrap().css), "〈同梱の CSS〉");
+    let conf = parse_config("writing_mode = \"horizontal\"").unwrap();
+    let input = ConvertInput { config: &conf, ..input };
+    assert_eq!(css_marks(&build_book(&input).unwrap().css), "〈同梱の CSS〉〈横書きの追加〉");
 }
 
 fn label(r: &J) -> String {

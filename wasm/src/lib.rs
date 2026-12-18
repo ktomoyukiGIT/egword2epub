@@ -27,13 +27,6 @@ pub fn encode_text(text: &str, encoding: &str, bom: bool) -> Result<Vec<u8>, JsV
     egword_core::encode_text(text, egword_core::TextEncoding::from_name(encoding), bom).map_err(js_err)
 }
 
-/// 設定ファイルの css の値（なければ undefined）。書き方の誤りは投げる
-#[wasm_bindgen]
-pub fn config_css(config: &str) -> Result<Option<String>, JsValue> {
-    let t = egword_core::parse_config(config).map_err(|e| js_err(e.0))?;
-    Ok(t.get("css").and_then(|v| v.as_str()).filter(|s| !s.is_empty()).map(|s| s.to_string()))
-}
-
 struct Images {
     data: HashMap<String, Vec<u8>>,
     export: HashMap<String, Vec<u8>>,   // 書き出し用（縮小したもの）。なければ data を使う
@@ -75,8 +68,6 @@ impl Converter {
     /// 書き出しのときに使う画像（縮小したもの）
     pub fn set_export_image(&self, name: &str, bytes: Vec<u8>) { self.images.borrow_mut().export.insert(name.to_string(), bytes); }
     pub fn clear_images(&self) { let mut im = self.images.borrow_mut(); im.data.clear(); im.export.clear(); }
-    pub fn image_names(&self) -> Vec<String> { let mut v: Vec<String> = self.images.borrow().data.keys().cloned().collect(); v.sort(); v }
-    pub fn has_image(&self, name: &str) -> bool { self.images.borrow().data.contains_key(name) }
 
     /// 変換する。設定の誤りなどは投げる
     pub fn build(&mut self, text: &str, encoding: &str, config: Option<String>, css: Option<String>,
@@ -111,24 +102,11 @@ impl Converter {
     pub fn used_images(&self) -> Result<Vec<String>, JsValue> { Ok(self.book()?.images.clone()) }
     pub fn cover(&self) -> Result<Option<String>, JsValue> { Ok(self.book()?.cover.clone()) }
 
-    /// 出力ファイル → 元のテキストの何頁目（0 から）
-    pub fn src_pages(&self) -> Result<JsValue, JsValue> {
-        let b = self.book()?;
-        let m: std::collections::BTreeMap<&str, usize> = b.src_pages.iter().map(|(k, v)| (k.as_str(), *v)).collect();
-        Ok(to_js(&m))
-    }
-
     /// 出力ファイル → 元のテキストの何行目（1 から）から始まるか
     pub fn src_lines(&self) -> Result<JsValue, JsValue> {
         let b = self.book()?;
         let m: std::collections::BTreeMap<&str, usize> = b.src_lines.iter().map(|(k, v)| (k.as_str(), *v)).collect();
         Ok(to_js(&m))
-    }
-
-    /// 警告の場所（行, 列の始め, 列の終わり。列は UTF-16）。分からなければ undefined
-    pub fn locate(&self, text: &str, file: &str, message: &str) -> Result<Option<Vec<u32>>, JsValue> {
-        let b = self.book()?;
-        Ok(editops::locate_warning(text, &b.src_pages, file, message).map(|(l, a, e)| vec![l as u32, a as u32, e as u32]))
     }
 
     /// すべての警告の場所。警告の並びと同じ順に [行, 列の始め, 列の終わり]（分からなければ null）。
@@ -203,28 +181,11 @@ pub fn indent_block(first: i32, rest: Option<i32>) -> JsValue { to_js(&editops::
 #[wasm_bindgen] pub fn gaiji(description: &str, code: &str) -> String { editops::gaiji(description, code) }
 #[wasm_bindgen] pub fn figure(img: &str, caption: &str) -> String { editops::figure(img, caption) }
 #[wasm_bindgen] pub fn opener(img: &str, title: &str) -> String { editops::opener(img, title) }
-#[wasm_bindgen] pub fn separator(style: &str) -> String { editops::separator(style) }
 #[wasm_bindgen] pub fn fullwidth(n: i32) -> String { editops::fullwidth(n as i64) }
-#[wasm_bindgen]
-pub fn page_start_lines(text: &str) -> Vec<u32> { editops::page_start_lines(text).into_iter().map(|x| x as u32).collect() }
 /// エディタに頁の区切りを出す行（改ページの注記の次の行から）
 #[wasm_bindgen]
 pub fn page_display_lines(text: &str) -> Vec<u32> { editops::page_display_lines(text).into_iter().map(|x| x as u32).collect() }
 #[wasm_bindgen] pub fn version() -> String { env!("CARGO_PKG_VERSION").into() }
-
-/// 設定ファイルを確かめる。問題があればその説明、なければ undefined
-#[wasm_bindgen]
-pub fn check_config(text: &str) -> Option<String> {
-    let conf = match egword_core::parse_config(text) { Ok(c) => c, Err(e) => return Some(e.0) };
-    let input = egword_core::ConvertInput {
-        text: "", encoding: egword_core::TextEncoding::Utf8, config: &conf, css: Some(""), fallback_title: "t",
-        images: &egword_core::NoImages, modified: "2026-01-01T00:00:00Z",
-    };
-    match egword_core::build_book(&input) {
-        Err(e) => Some(e.0),
-        Ok(b) => b.warnings.iter().find(|w| w.file == "content.opf").map(|w| w.message.clone()),
-    }
-}
 
 // ---------------------------------------------------------------- 設定の画面（中身は core の conftoml）
 // 設定そのものは JSON の文字列で画面に持たせる（日付の形を失わないため）

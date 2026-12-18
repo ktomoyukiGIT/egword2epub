@@ -1,11 +1,5 @@
 // 尋ねる窓（window.prompt はデスクトップ版で使えないことがあるので、自前の <dialog> で）
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, text = ''): HTMLElementTagNameMap[K] {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (text) e.textContent = text;
-  return e;
-}
+import { el } from './dom';
 
 interface Field { label: string; value?: string; placeholder?: string; multiline?: boolean; hint?: string }
 
