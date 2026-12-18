@@ -57,7 +57,7 @@ pub const HORIZONTAL_CSS: &str = "
 /* 横書き（writing_mode = \"horizontal\"） */
 html { writing-mode: horizontal-tb; -webkit-writing-mode: horizontal-tb; -epub-writing-mode: horizontal-tb; }
 .notes { margin-right: 0; margin-top: 3em; }
-.notes h2 { margin-left: 0; margin-bottom: 1em; }
+.notes .notes-title { margin-left: 0; margin-bottom: 1em; }
 .note p.nh { text-indent: -2em; margin-top: 0; margin-left: 2em; }
 .note p.nc { margin-top: 0; margin-left: 2em; }
 .note { margin-left: 0; margin-bottom: 0.6em; }

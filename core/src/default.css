@@ -10,7 +10,7 @@ p.blank { block-size: 1.8em; }
 .gn, .tn { text-decoration: none; font-size: 0.7em; }
 a.back { text-decoration: none; font-weight: bold; }
 .notes { margin-right: 3em; font-size: 0.85em; }
-.notes h2 { font-size: 1.1em; margin-left: 1em; }
+.notes .notes-title { font-size: 1.1em; font-weight: bold; margin-block: 0.83em; margin-left: 1em; }
 .note p.nh { text-indent: -2em; margin-top: 2em; }
 .note p.nc { text-indent: 0; margin-top: 2em; }
 .note { margin-left: 0.6em; }

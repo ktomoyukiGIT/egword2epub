@@ -141,7 +141,9 @@ pub fn notes_html(ctx: &mut Context, block: usize, pos: usize) -> String {
     for (key, section_cls, label, cls, prefix, suffix, popup) in systems {
         let list = &entries[&key];
         if list.is_empty() { continue; }
-        out.push(format!("<section class=\"notes {}\"><h2>{}</h2>", section_cls, esc(&label)));
+        // epub:type でまとまりの種類を、role="heading" で見出しを示す（本文の見出しと数えないリーダのため）
+        let kind = if popup { "footnotes" } else { "endnotes" };
+        out.push(format!("<section class=\"notes {}\" epub:type=\"{}\"><div class=\"notes-title\" role=\"heading\" aria-level=\"2\">{}</div>", section_cls, kind, esc(&label)));
         for e in list {
             let n = &e.n;
             let mut ps: Vec<String> = Vec::new();

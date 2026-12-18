@@ -27,7 +27,9 @@ fn footnote_and_endnote_link_both_ways() {
     // 注 → 本文
     assert!(notes.contains("<aside epub:type=\"footnote\" id=\"gn1\" class=\"note\"><p class=\"nh\"><a class=\"back\" href=\"p001.xhtml#gnref1\">※<span class=\"tcy\">1</span></a>　脚注の本文。</p></aside>"), "{}", notes);
     assert!(notes.contains("<div class=\"note\" id=\"tn1\"><p class=\"nh\"><a class=\"back\" href=\"p001.xhtml#tnref1\">［<span class=\"tcy\">1</span>］</a>　文末注の本文。</p></div>"), "{}", notes);
-    assert!(notes.contains("<h2>脚注</h2>") && notes.contains("<h2>文末注</h2>"));
+    assert!(notes.contains("role=\"heading\" aria-level=\"2\">脚注</div>") && notes.contains("aria-level=\"2\">文末注</div>"));
+    // tomReader・tomViewer などが注のまとまりと見分けられるように
+    assert!(notes.contains("<section class=\"notes gnotes\" epub:type=\"footnotes\">") && notes.contains("<section class=\"notes tnotes\" epub:type=\"endnotes\">"), "{}", notes);
     assert!(messages(&b).is_empty(), "{:?}", messages(&b));
 }
 

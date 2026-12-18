@@ -60,7 +60,7 @@ export class Preview {
   private applyFraction(frac: number) {
     const doc = this.frame.contentDocument;
     if (!doc || !doc.body) return;
-    const els = doc.querySelectorAll('p, h1, h2, h3, h4, figure, div.sep');
+    const els = doc.querySelectorAll('p, h1, h2, h3, h4, div.notes-title, figure, div.sep');
     if (!els.length) return;
     const i = Math.min(els.length - 1, Math.max(0, Math.floor(frac * els.length)));
     (els[i] as Element).scrollIntoView({ block: 'center', inline: 'center' });
