@@ -94,7 +94,8 @@ pub fn opener(img: &str, title: &str) -> String {
 }
 
 pub fn separator(style: &str) -> String {
-    if style.is_empty() { "［＃区切り線］".into() } else { format!("［＃区切り線（{}）］", style) }
+    // SoraEPUB・tomBinder と同じ「、」で区切る形で入れる（（…）の形も読める）
+    if style.is_empty() { "［＃区切り線］".into() } else { format!("［＃区切り線、{}］", style) }
 }
 
 /// 各頁の始まりの行番号（1 から）

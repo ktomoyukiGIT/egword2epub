@@ -10,7 +10,8 @@ use std::sync::LazyLock;
 pub const BLANK: &str = "<p class=\"blank\">　</p>";
 pub const TOC_PLACEHOLDER: &str = "<!--egword2epub:toc-->";
 pub static FIG_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃(?:図|挿絵)（([^）]+)）入る(?:：(.*))?］"));
-static SEP_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃区切り線(?:：(.*)|（([^）]*)）)?］"));
+/// 区切り線。［＃区切り線（破線、１０字）］（このアプリの形）と、［＃区切り線、破線、１０字］（SoraEPUB・tomBinder の形）
+static SEP_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃区切り線(?:：(.*)|（([^）]*)）|、([^］]*))?］"));
 pub static BLOCK_START_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃ここから(.+)］"));
 pub static BLOCK_END_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("［＃ここで(.+)終わり］"));
 
@@ -259,7 +260,7 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
             append!(y);
             continue;
         }
-        if let Some(m) = SEP_RE.fullmatch(s) { append!(parse_sep(g(&m, 1).or(g(&m, 2)).unwrap_or(""))); continue; }
+        if let Some(m) = SEP_RE.fullmatch(s) { append!(parse_sep(g(&m, 1).or(g(&m, 2)).or(g(&m, 3)).unwrap_or(""))); continue; }
         if let Some(m) = FIG_RE.fullmatch(s) {
             let f = parse_figure(ctx, g(&m, 1).unwrap(), g(&m, 2));
             append!(f);

@@ -159,7 +159,11 @@ fn gaiji(ctx: &mut Context, body: &str) -> String {
             return c.to_string();
         }
     }
-    ctx.warn(format!("外字注記を〓にした（U+ の符号位置がない）：※［＃{}］", body));
+    // JIS X 0213 の面区点番号（「説明」、第3水準1-85-25、…）。説明のあとの欄から探す
+    for field in body.split('、').skip(1) {
+        if let Some(c) = crate::jisx0213::resolve(field) { return c.to_string(); }
+    }
+    ctx.warn(format!("外字注記を〓にした（U+ の符号位置も、表にある JIS の面区点番号もない）：※［＃{}］", body));
     "〓".into()
 }
 

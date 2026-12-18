@@ -13,6 +13,7 @@ pub mod editops;
 pub mod epub;
 pub mod inline;
 pub mod ir;
+pub mod jisx0213;
 pub mod notes;
 pub mod py;
 pub mod structure;
