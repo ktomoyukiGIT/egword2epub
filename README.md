@@ -320,7 +320,7 @@ lines = ["底本：……"]
 ./run_tests.sh
 ```
 
-このアプリは、作者が手元で使っていた Python 版を移したものです。テストでは、Python 版で変換した 75 例と設定の窓の 42 例（`tools/` のスクリプトで記録したもの）をやり直し、XHTML・目次・OPF・警告・zip の中身まで同じになるかを確かめます。
+このアプリは、作者が手元で使っていた Python 版を移したものです。テストでは、Python 版で変換した 75 例と設定の窓の 42 例（Python 版で記録したもの。記録に使ったスクリプトは Python 版とともに開発用の非公開リポジトリにあります）をやり直し、XHTML・目次・OPF・警告・zip の中身まで同じになるかを確かめます。
 
 画面を作り直すとき（`app/src/` や `wasm/`・`core/` を変えたとき）は、Node.js と、Rust の WebAssembly の組み立て（`cargo install wasm-bindgen-cli --version 0.2.100`）が要ります。wasm32 の標準ライブラリがなければ、`./build_wasm.sh` が自分で入れます（`rust-src` は要りません）。
 

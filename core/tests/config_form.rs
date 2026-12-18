@@ -1,4 +1,4 @@
-//! 設定の画面の中身が Python 版（conftoml.py）と同じか（tools/record_config_fixtures.py で記録）
+//! 設定の画面の中身が Python 版（conftoml.py）と同じか（Python 版で記録したもの）
 use egword_core::conftoml::{check_config, dump_toml, form_from_config, form_to_config, ConfigForm};
 use egword_core::parse_config;
 use serde_json::Value as J;

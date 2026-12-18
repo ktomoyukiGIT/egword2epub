@@ -1,4 +1,4 @@
-//! Python 版のテストで記録した変換（tools/record_fixtures.py）をやり直し、同じ結果になるか確かめる
+//! Python 版のテストで記録した変換（記録のスクリプトは開発用リポジトリ）をやり直し、同じ結果になるか確かめる
 
 use base64::Engine;
 use egword_core::context::{build_systems, Context, Table, Value};
