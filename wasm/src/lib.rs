@@ -170,6 +170,14 @@ impl Default for Converter { fn default() -> Self { Self::new() } }
 
 // ---------------------------------------------------------------- エディタの中身
 
+/// 校正の指摘。[行, 列の始め, 列の終わり（UTF-16）, 理由] の並び
+#[wasm_bindgen]
+pub fn proofread(text: &str) -> JsValue {
+    let v: Vec<(u32, u32, u32, String)> = egword_core::proof::proofread(text).into_iter()
+        .map(|(l, a, b, m)| (l as u32, a as u32, b as u32, m)).collect();
+    to_js(&v)
+}
+
 #[wasm_bindgen] pub fn ruby(base: &str, reading: &str, prev: &str) -> String { editops::ruby(base, reading, prev) }
 
 /// 飾りを付けた文字列とカーソルの位置（[文字列, 位置]）

@@ -35,6 +35,7 @@ let pageStarts: number[] = [1];
 let problems: Problem[] = [];
 let built = false;
 let autoPreview = store.get('autoPreview') !== 'off';
+let showProof = store.get('proof') !== 'off';
 let fontPx = parseInt(store.get('fontPx') || '16', 10) || 16;
 let convertTimer: number | undefined;
 let posTimer: number | undefined;
@@ -152,6 +153,11 @@ function convert(): boolean {
     const loc = locs[i];
     return { line: loc ? loc[0] : null, start: loc ? loc[1] : 0, end: loc ? loc[2] : 0, message: w.message };
   });
+  if (showProof) {
+    for (const [line, start, end, message] of core.proofread(t) as [number, number, number, string][]) {
+      rows.push({ line, start, end, message });
+    }
+  }
   rows.sort((a, b) => (a.line ?? 1e9) - (b.line ?? 1e9));
   problems = rows;
   renderProblems();
@@ -222,6 +228,7 @@ async function confirmDiscard(): Promise<boolean> {
   const i = await message(`「${doc?.name ?? '新しいテキスト'}」の変更を保存しますか？`, '保存しないと、変更は失われます。',
                           ['保存しない', 'キャンセル', '保存']);
   if (i === 2) return save();
+  if (i === 0) store.set('draft', null);   // 保存しないと決めた変更は、書きかけとしても残さない
   return i === 0;
 }
 
@@ -638,6 +645,9 @@ function wire() {
   on('pv-prev', () => preview.step(-1));
   on('pv-refresh', () => convert());
   on('btn-find', () => { openSearchPanel(view); });
+  const proof = $<HTMLInputElement>('pb-proof');
+  proof.checked = showProof;
+  proof.addEventListener('change', () => { showProof = proof.checked; store.set('proof', showProof ? 'on' : 'off'); convert(); });
   const auto = $<HTMLInputElement>('pv-auto');
   auto.checked = autoPreview;
   auto.addEventListener('change', () => { autoPreview = auto.checked; store.set('autoPreview', autoPreview ? 'on' : 'off'); });
@@ -664,39 +674,70 @@ function wire() {
   window.addEventListener('beforeunload', (e) => { if (dirty && platform.kind === 'browser') { e.preventDefault(); e.returnValue = ''; } });
 }
 
-/** ブラウザ版：書きかけを保存しておき、開き直したときに戻せるようにする */
+/** 書きかけを保存しておき、落ちたり閉じたりしたあとに戻せるようにする（ブラウザ版とアプリの両方）。
+ *  保存するか、「保存しない」を選ぶと消える */
 function saveDraft() {
-  if (platform.kind !== 'browser') return;
   clearTimeout(draftTimer);
   draftTimer = window.setTimeout(() => {
-    store.set('draft', JSON.stringify({ name: doc?.name ?? '新しいテキスト.txt', encoding, text: text(), crlf }));
+    if (!dirty) return;
+    store.set('draft', JSON.stringify({ name: doc?.name ?? '新しいテキスト.txt', path: doc?.path ?? null, encoding, text: text(), crlf, at: Date.now() }));
   }, 1500);
 }
 
+interface Draft { name: string; path?: string | null; encoding: string; text: string; crlf?: boolean; at?: number }
+
+function applyDraft(d: Draft) {
+  encoding = d.encoding; encodingLabel = d.encoding === 'cp932' ? 'Shift_JIS' : d.encoding === 'utf-16' ? 'UTF-16' : 'UTF-8';
+  crlf = !!d.crlf;
+  resetDoc(view, d.text, fontPx);
+  setDirty(true); updateTitle(); refreshPageStarts(); convert();
+}
+
+function readDraft(): Draft | null {
+  const raw = store.get('draft');
+  if (!raw) return null;
+  try { return JSON.parse(raw) as Draft; } catch { store.set('draft', null); return null; }
+}
+
+function when(at?: number): string {
+  if (!at) return '';
+  const d = new Date(at);
+  return `（${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} の状態）`;
+}
+
 async function restore() {
+  const d = readDraft();
   if (platform.kind === 'desktop') {
     const given: string | null = await (window as any).__TAURI__.core.invoke('initial_file');
-    const last = given ?? store.get('lastFile');
+    // 保存しないまま終わった（落ちた）書きかけがあれば、そのテキストを開いて戻すか尋ねる
+    const last = given ?? d?.path ?? store.get('lastFile');
     if (last && platform.openTextAt) {
       const f = await platform.openTextAt(last);
       if (f) await loadText(f);
     }
-    return;
-  }
-  const raw = store.get('draft');
-  if (!raw) return;
-  try {
-    const d = JSON.parse(raw);
-    const i = await message('書きかけのテキストがあります', `「${d.name}」の書きかけを開きますか？`, ['捨てる', '開く']);
-    if (i === 1) {
-      doc = { name: d.name, bytes: new Uint8Array() };
-      encoding = d.encoding; encodingLabel = d.encoding === 'cp932' ? 'Shift_JIS' : 'UTF-8'; crlf = !!d.crlf;
-      resetDoc(view, d.text, fontPx);
-      setDirty(true); updateTitle(); refreshPageStarts(); convert();
+    if (!d) return;
+    const same = (d.path ?? null) === (doc?.path ?? null);
+    if (same && d.text === text()) { store.set('draft', null); return; }
+    if (!same && d.path) return;   // 別のテキストを指定して開いたときは、書きかけは残しておく
+    const i = await message('保存していない変更があります',
+      `前回、「${d.name}」を保存しないまま終わりました${when(d.at)}。その変更を戻しますか？\n戻したあと、保存するまでファイルは変わりません。`,
+      ['捨てる', 'あとで', '戻す']);
+    if (i === 2) {
+      if (!d.path) doc = null;
+      applyDraft(d);
     } else if (i === 0) {
       store.set('draft', null);
     }
-  } catch { store.set('draft', null); }
+    return;
+  }
+  if (!d) return;
+  const i = await message('書きかけのテキストがあります', `「${d.name}」の書きかけを開きますか？${when(d.at)}`, ['捨てる', '開く']);
+  if (i === 1) {
+    doc = { name: d.name, bytes: new Uint8Array() };
+    applyDraft(d);
+  } else if (i === 0) {
+    store.set('draft', null);
+  }
 }
 
 async function main() {

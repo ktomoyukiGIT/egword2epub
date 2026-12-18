@@ -16,6 +16,7 @@ pub mod inline;
 pub mod ir;
 pub mod jisx0213;
 pub mod notes;
+pub mod proof;
 pub mod py;
 pub mod structure;
 
