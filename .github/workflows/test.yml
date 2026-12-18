@@ -1,4 +1,4 @@
-# 変換のテスト（記録した例と同じ結果になるか）
+# 変換のテスト（記録した例と同じ結果になるか）と、書き出した EPUB・画面の組み立ての確認
 name: test
 on:
   push:
@@ -10,3 +10,46 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test -p egword_core -p egword2epub-rs
+
+  # 見本を EPUB にして、EPUBCheck でエラー・警告がないか確かめる
+  epubcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: EPUBCheck を取ってくる
+        run: |
+          curl -sSL -o epubcheck.zip https://github.com/w3c/epubcheck/releases/download/v5.2.1/epubcheck-5.2.1.zip
+          unzip -q epubcheck.zip
+      - name: 見本を縦書きと横書きで書き出して確かめる
+        run: |
+          cargo build --release -p egword2epub-rs
+          mkdir -p out
+          ./target/release/egword2epub-rs sample/neko-done.txt sample out/neko.epub --config sample/neko.toml
+          printf 'writing_mode = "horizontal"\n' > out/yoko.toml
+          ./target/release/egword2epub-rs sample/neko-done.txt sample out/neko-yoko.epub --config out/yoko.toml
+          for f in out/*.epub; do java -jar epubcheck-5.2.1/epubcheck.jar --failonwarnings "$f"; done
+
+  # 画面（TypeScript）の型を確かめ、WebAssembly とあわせて組み立てられるか確かめる
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: wasm-bindgen を入れる
+        run: cargo install wasm-bindgen-cli --version 0.2.100 --locked
+      - run: ./build_wasm.sh
+      - working-directory: app
+        run: |
+          npm ci
+          npx tsc --noEmit
+          node build.mjs
