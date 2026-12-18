@@ -96,10 +96,13 @@ fn list_dir(path: String) -> Result<Vec<String>, String> {
 #[tauri::command]
 fn open_external(url: String) {
     if !(url.starts_with("http://") || url.starts_with("https://") || url.starts_with("mailto:")) { return; }
+    // 空白や制御文字の入った URL は開かない（本文の自動リンクからは来ないはずのもの）
+    if url.chars().any(|c| c.is_whitespace() || c.is_control()) { return; }
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("open").arg(&url).spawn();
+    // cmd /C start は「&」などを命令の区切りとして読むので使わない。rundll32 は URL をそのまま渡す
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("cmd").args(["/C", "start", "", &url]).spawn();
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
     #[cfg(all(unix, not(target_os = "macos")))]
     let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
 }
