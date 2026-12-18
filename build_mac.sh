@@ -18,7 +18,17 @@ if [ ! -f app/dist/index.html ]; then
 fi
 
 echo "== 組み立てています（初めては 5〜15 分ほどかかります）"
-cargo build --release -p egword2epub-desktop
+if [ "${UNIVERSAL:-}" = "1" ]; then
+  # Intel と Apple Silicon の両方で動くもの（配る用。GitHub Actions の build で使う）
+  rustup target add x86_64-apple-darwin aarch64-apple-darwin >/dev/null
+  cargo build --release -p egword2epub-desktop --target x86_64-apple-darwin
+  cargo build --release -p egword2epub-desktop --target aarch64-apple-darwin
+  mkdir -p target/release
+  lipo -create -output target/release/Egword2EPUB \
+    target/x86_64-apple-darwin/release/Egword2EPUB target/aarch64-apple-darwin/release/Egword2EPUB
+else
+  cargo build --release -p egword2epub-desktop
+fi
 
 APP="build/Egword2EPUB.app"
 rm -rf "$APP"

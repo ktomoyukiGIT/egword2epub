@@ -1,0 +1,68 @@
+# Mac・Windows・Linux のアプリを組み立てて、成果物（Artifacts）に残す（署名なし）。
+# Actions の画面の「build」→「Run workflow」で動かす。v から始まるタグを push したときも動く
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+    branches: ["claude/project-thread-po6aga"]  # 試しに動かすため（あとで消す）
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      - name: Intel と Apple Silicon の両方で動くアプリを作る
+        run: UNIVERSAL=1 ./build_mac.sh
+      - name: zip にまとめる
+        run: cd build && ditto -c -k --keepParent Egword2EPUB.app Egword2EPUB-mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Egword2EPUB-mac
+          path: build/Egword2EPUB-mac.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release -p egword2epub-desktop
+      - name: まとめる
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item target/release/Egword2EPUB.exe build/Egword2EPUB.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Egword2EPUB-windows
+          path: build/Egword2EPUB.exe
+
+  linux:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: 組み立てに要る部品
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: cargo build --release -p egword2epub-desktop
+      - name: まとめる（アプリ・アイコン・メニューに加える手順）
+        run: |
+          mkdir -p dist/Egword2EPUB
+          cp target/release/Egword2EPUB dist/Egword2EPUB/egword2epub
+          cp desktop/icons/icon.png dist/Egword2EPUB/egword2epub.png
+          cat > dist/Egword2EPUB/README.txt <<'TXT'
+          Egword2EPUB（Linux 用）
+          ./egword2epub で起動します。WebKitGTK 4.1 が要ります（Debian・Ubuntu では libwebkit2gtk-4.1-0）。
+          アプリのメニューに加えるには、ソースの build_linux.sh を使ってください。
+          TXT
+          tar -C dist -czf dist/Egword2EPUB-linux-x86_64.tar.gz Egword2EPUB
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Egword2EPUB-linux
+          path: dist/Egword2EPUB-linux-x86_64.tar.gz
