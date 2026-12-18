@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "docs/manuals"
 SAMPLES = OUT / "samples"
 CLI = ROOT / "target/debug/egword2epub-rs"
+# 版の番号は core/Cargo.toml から
+VERSION = next(l.split('"')[1] for l in (ROOT / "core/Cargo.toml").read_text().splitlines() if l.startswith('version'))
 
 
 def validate_epub(path):
@@ -90,7 +92,7 @@ def main():
     practice_warning = convert(SAMPLES/'practice.txt', SAMPLES/'practice.toml', SAMPLES/'practice.epub')
     assert not practice_warning, practice_warning
     head = subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip()
-    data = dict(date='2026-12-18', version='0.3.1', commit=head, entries=len(CASES),
+    data = dict(date='2026-12-18', version=VERSION, commit=head, entries=len(CASES),
                 variants=sum(len(c['variants']) for c in CASES), results=reports)
     (OUT/'verification.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     (OUT/'catalog.json').write_text(json.dumps(CASES,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
