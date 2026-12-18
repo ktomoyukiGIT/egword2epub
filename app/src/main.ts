@@ -147,8 +147,9 @@ function convert(): boolean {
   }
   built = true;
   const ws = conv.warnings() as { file: string; message: string }[];
-  const rows = ws.map((w) => {
-    const loc = conv.locate(t, w.file, w.message) as Uint32Array | undefined;
+  const locs = conv.locate_all(t) as ([number, number, number] | null)[];
+  const rows = ws.map((w, i) => {
+    const loc = locs[i];
     return { line: loc ? loc[0] : null, start: loc ? loc[1] : 0, end: loc ? loc[2] : 0, message: w.message };
   });
   rows.sort((a, b) => (a.line ?? 1e9) - (b.line ?? 1e9));

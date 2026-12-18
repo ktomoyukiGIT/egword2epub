@@ -99,6 +99,25 @@ pub fn separator(style: &str) -> String {
 
 /// 各頁の始まりの行番号（1 から）
 pub fn page_start_lines(text: &str) -> Vec<usize> {
+    // CR を含むときは、改行をそろえてから数える（CR だけの改行は行の数が変わるため）
+    if text.contains('\r') { return page_start_lines_slow(text); }
+    // エディタでは打つたびに呼ばれるので、テキスト全体を作り直さずに行ごとに見る
+    let mut starts = vec![1];
+    for (i, l) in text.split('\n').enumerate() {
+        let line = i + 1;
+        if is_pagebreak_line(l) { starts.push(line); continue; }
+        for _ in l.matches('\u{0C}') { starts.push(line); }
+    }
+    starts
+}
+
+/// 一行の［＃改ページ］［＃改丁］［＃改段］［＃改見開き］（前後の空白は許す）。normalize と同じ決まり
+fn is_pagebreak_line(l: &str) -> bool {
+    let t = l.trim_matches(|c| c == ' ' || c == '\t' || c == '　');
+    matches!(t, "［＃改ページ］" | "［＃改丁］" | "［＃改段］" | "［＃改見開き］")
+}
+
+fn page_start_lines_slow(text: &str) -> Vec<usize> {
     let norm = normalize(text);
     let mut starts = vec![1];
     let mut line = 1;
@@ -163,24 +182,52 @@ static NEEDLES: LazyLock<Vec<Rx>> = LazyLock::new(|| vec![
 
 /// 警告の場所を (行, 列の始め, 列の終わり) で返す（列は UTF-16）。列が分からなければ (行, 0, 0)
 pub fn locate_warning(text: &str, src_pages: &IndexMap<String, usize>, file: &str, msg: &str) -> Option<(usize, usize, usize)> {
-    let page = *src_pages.get(file)?;
-    let lines: Vec<&str> = text.split('\n').collect();
-    let starts = page_start_lines(text);
-    let first = starts[page];
-    let last = if page + 1 < starts.len() { starts[page + 1] - 1 } else { lines.len() };
-    for rx in NEEDLES.iter() {
-        for m in rx.finditer(msg) {
-            let mut needle = g(&m, 1).unwrap().trim().to_string();
-            if needle.contains('…') { needle = needle.split('…').next().unwrap().to_string(); }
-            if needle.is_empty() { continue; }
-            for ln in first..=last.max(first) {
-                if ln == 0 || ln > lines.len() { continue; }
-                if let Some(col) = lines[ln - 1].find(&needle) {
-                    let a = u16len(&lines[ln - 1][..col]);
-                    return Some((ln, a, a + u16len(&needle)));
+    WarningLocator::new(text).locate(src_pages, file, msg)
+}
+
+/// 警告の場所を探す道具。行と頁の始まりを一度だけ数えておき、警告がたくさんあっても速く引けるようにする
+pub struct WarningLocator<'t> {
+    lines: Vec<&'t str>,
+    starts: Vec<usize>,
+}
+
+impl<'t> WarningLocator<'t> {
+    pub fn new(text: &'t str) -> Self {
+        WarningLocator { lines: text.split('\n').collect(), starts: page_start_lines(text) }
+    }
+
+    /// 警告の場所を (行, 列の始め, 列の終わり) で返す（列は UTF-16）。列が分からなければ (行, 0, 0)
+    pub fn locate(&self, src_pages: &IndexMap<String, usize>, file: &str, msg: &str) -> Option<(usize, usize, usize)> {
+        let page = *src_pages.get(file)?;
+        let lines = &self.lines;
+        let first = *self.starts.get(page)?;
+        let last = if page + 1 < self.starts.len() { self.starts[page + 1] - 1 } else { lines.len() };
+        for rx in NEEDLES.iter() {
+            for m in rx.finditer(msg) {
+                let mut needle = g(&m, 1).unwrap().trim().to_string();
+                if needle.contains('…') { needle = needle.split('…').next().unwrap().to_string(); }
+                if needle.is_empty() { continue; }
+                for ln in first..=last.max(first) {
+                    if ln == 0 || ln > lines.len() { continue; }
+                    if let Some(col) = lines[ln - 1].find(&needle) {
+                        let a = u16len(&lines[ln - 1][..col]);
+                        return Some((ln, a, a + u16len(&needle)));
+                    }
                 }
             }
         }
+        Some((first, 0, 0))
     }
-    Some((first, 0, 0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn page_starts_fast_same_as_slow() {
+        for t in ["", "a", "a\u{0C}b", "a\n［＃改ページ］\nb", "a\n　［＃改丁］ \nb\u{0C}\u{0C}c\n［＃改段］x\n［＃改見開き］",
+                  "\u{0C}\n\u{0C}", "x［＃改ページ］\n［＃改ページ］"] {
+            assert_eq!(page_start_lines(t), page_start_lines_slow(t), "{:?}", t);
+        }
+    }
 }

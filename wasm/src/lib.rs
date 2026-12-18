@@ -131,6 +131,17 @@ impl Converter {
         Ok(editops::locate_warning(text, &b.src_pages, file, message).map(|(l, a, e)| vec![l as u32, a as u32, e as u32]))
     }
 
+    /// すべての警告の場所。警告の並びと同じ順に [行, 列の始め, 列の終わり]（分からなければ null）。
+    /// 一つずつ locate を呼ぶと、警告の数だけテキスト全体を数え直すので、こちらを使う
+    pub fn locate_all(&self, text: &str) -> Result<JsValue, JsValue> {
+        let b = self.book()?;
+        let loc = editops::WarningLocator::new(text);
+        let out: Vec<Option<[u32; 3]>> = b.warnings.iter()
+            .map(|w| loc.locate(&b.src_pages, &w.file, &w.message).map(|(l, a, e)| [l as u32, a as u32, e as u32]))
+            .collect();
+        Ok(to_js(&out))
+    }
+
     /// その頁から作った出力ファイル
     pub fn file_for_page(&self, page: usize) -> Result<Option<String>, JsValue> {
         Ok(editops::file_for_page(&self.book()?.src_pages, page))
