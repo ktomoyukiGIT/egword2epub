@@ -23,3 +23,5 @@ app/node_modules/
 app/pkg/
 desktop/gen/
 tools/guide/out/
+tmp/manuals/
+tools/manuals/__pycache__/
