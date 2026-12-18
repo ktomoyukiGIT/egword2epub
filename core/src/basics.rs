@@ -83,6 +83,7 @@ pub const TOC_LINE: &str = "［＃目次］";
 
 /// 見出しの行なら (段階, 見出しの注記を除いた行)
 pub fn heading_of_line(line: &str) -> Option<(i64, String)> {
+    if !line.contains("見出し］") { return None; }   // どちらの書き方にも要る
     if let Some(m) = INLINE_HEAD_RE.search(line) {
         return Some((level_of(g(&m, 1).unwrap()),
                      format!("{}{}{}", &line[..start(&m)], g(&m, 2).unwrap(), &line[end(&m)..])));
@@ -96,8 +97,10 @@ pub fn heading_of_line(line: &str) -> Option<(i64, String)> {
 /// 本文で使われている見出しの段階
 pub fn levels_used(raw: &str) -> Vec<i64> {
     let mut found: Vec<i64> = Vec::new();
+    // どの書き方も一行の中で「見出し］」を含むので、その行だけを調べる（長い原稿で速い）
+    let lines: Vec<&str> = raw.split('\n').filter(|l| l.contains("見出し］")).collect();
     for (rx, gi) in [(&*INLINE_HEAD_RE, 1), (&*POSTFIX_HEAD_RE, 2), (&*BLOCK_HEAD_START_RE, 1)] {
-        for m in rx.finditer(raw) {
+        for m in lines.iter().flat_map(|l| rx.finditer(l)) {
             let l = level_of(g(&m, gi).unwrap());
             if !found.contains(&l) { found.push(l); }
         }

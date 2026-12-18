@@ -11,6 +11,7 @@ export class Preview {
   private book: PreviewBook | null = null;
   private urls = new Map<string, string>();        // 画像の名前 → blob の URL
   private current = '';
+  private shown = '';                              // いま iframe に入れてある文書（同じなら入れ直さない）
   private pendingFraction: number | null = null;   // 描き直しのあとに動かす位置（0.0〜1.0）
   index = 0;
   onNavigate: () => void = () => {};
@@ -93,6 +94,7 @@ export class Preview {
 
   showMessage(text: string) {
     this.current = '';
+    this.shown = '';
     this.frame.srcdoc = `<html><body style="font:13px system-ui,sans-serif;color:#888;display:flex;align-items:center;
       justify-content:center;height:90vh;margin:0;text-align:center;padding:0 2em">${text}</body></html>`;
   }
@@ -133,6 +135,14 @@ export class Preview {
     if (!this.book) return;
     const f = this.continuous ? { name: '*all*', xhtml: this.combined(), kind: 'all' } : this.book.files[this.index];
     if (!f) return;
+    const src = this.html(f.xhtml);
+    // 変換し直しても、いま出ている頁が変わっていなければ、読み込み直さない（ちらつきと手間を省く）
+    if (keepScroll && f.name === this.current && src === this.shown && this.frame.contentDocument?.body) {
+      if (this.pendingFraction !== null) { const fr = this.pendingFraction; this.pendingFraction = null; this.applyFraction(fr); }
+      this.onNavigate();
+      return;
+    }
+    this.shown = src;
     let pos: [number, number] | null = null;
     if (keepScroll && f.name === this.current) {
       try { const w = this.frame.contentWindow!; pos = [w.scrollX, w.scrollY]; } catch { pos = null; }
@@ -186,7 +196,7 @@ export class Preview {
         });
       }
     };
-    this.frame.srcdoc = this.html(f.xhtml);
+    this.frame.srcdoc = src;
     this.onNavigate();
   }
 

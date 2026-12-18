@@ -315,6 +315,7 @@ function nowIso() { return new Date().toISOString().replace(/\.\d+Z$/, 'Z'); }
 function convert(): boolean {
   const t = text();
   const title = (doc?.name ?? 'book').replace(/\.[^.]*$/, '');
+  lastInputs = { text: t, encoding, config, images, title, proof: showProof };
   try {
     conv.build(t, encoding, config?.text ?? undefined, config?.css ?? undefined, title, nowIso());
   } catch (e) {
@@ -349,9 +350,18 @@ function convert(): boolean {
   return true;
 }
 
+/** 最後に変換したときの入力。書く手を止めたときの自動の変換で、何も変わっていなければ変換しない */
+let lastInputs: { text: string; encoding: string; config: ConfigFile | null; images: ImageSet | null; title: string; proof: boolean } | null = null;
+
+function inputsUnchanged(): boolean {
+  const l = lastInputs;
+  return !!l && built && l.text === text() && l.encoding === encoding && l.config === config && l.images === images &&
+    l.proof === showProof && l.title === (doc?.name ?? 'book').replace(/\.[^.]*$/, '');
+}
+
 function scheduleConvert(ms = 1200) {
   clearTimeout(convertTimer);
-  convertTimer = window.setTimeout(convert, ms);
+  convertTimer = window.setTimeout(() => { if (!inputsUnchanged()) convert(); }, ms);
 }
 
 /** JPEG・PNG の大きな画像を縮小する（長い辺 2000px、表紙は 2560px）。縮小した数を返す */

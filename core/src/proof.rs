@@ -87,11 +87,13 @@ pub fn proofread(text: &str) -> Vec<Finding> {
             }
         }
         // ｜のあとにルビがない（元の行で見る。マスクではルビが消えているので）
-        let orig: Vec<char> = lines[li].chars().collect();
-        for (i, &c) in m.iter().enumerate() {
-            if c != '｜' { continue; }
-            let ok = orig[i + 1..orig.len().min(i + 22)].iter().take_while(|c| **c != '｜' && **c != '［').any(|c| *c == '《');
-            if !ok { out.push((ln, col(m, i), col(m, i + 1), "校正：「｜」のあと 20 字以内にルビ（《…》）がない".into())); }
+        if m.contains(&'｜') {
+            let orig: Vec<char> = lines[li].chars().collect();
+            for (i, &c) in m.iter().enumerate() {
+                if c != '｜' { continue; }
+                let ok = orig[i + 1..orig.len().min(i + 22)].iter().take_while(|c| **c != '｜' && **c != '［').any(|c| *c == '《');
+                if !ok { out.push((ln, col(m, i), col(m, i + 1), "校正：「｜」のあと 20 字以内にルビ（《…》）がない".into())); }
+            }
         }
         // 全角と半角の英数字の混ざった語
         let mut i = 0;

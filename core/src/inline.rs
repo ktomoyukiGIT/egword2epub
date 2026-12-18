@@ -356,6 +356,8 @@ pub struct RenderPos<'m> { pub pos: usize, pub mode: &'m str }
 
 /// URL・メールアドレス・「X：@name」をリンクにする（既存の <a> の中は触らない）
 pub fn autolink(buf: &str, kinds: &HashSet<String>) -> String {
+    // URL には「://」、メールと X には「@」が要る。どちらもなければ、そのまま
+    if !buf.contains("://") && !buf.contains('@') { return buf.to_string(); }
     let mut out = String::new();
     let mut in_a = false;
     for part in TAG_SPLIT.split(buf) {
