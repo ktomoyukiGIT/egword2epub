@@ -12,6 +12,7 @@ pub mod convert;
 pub mod editops;
 pub mod epub;
 pub mod explicit_notes;
+pub mod workfile;
 pub mod inline;
 pub mod ir;
 pub mod aozora;

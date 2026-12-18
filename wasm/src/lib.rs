@@ -241,3 +241,21 @@ pub fn config_problems(data: &str, css_exists: bool) -> Result<Vec<String>, JsVa
 pub fn config_new(title: &str, identifier: &str, date: &str) -> String {
     conftoml::table_to_json(&conftoml::new_config(title, identifier, date))
 }
+
+/// 作業ファイル（.tom）を書く。data は WorkFile の JSON
+#[wasm_bindgen]
+pub fn work_dump(data: &str) -> Result<String, JsValue> {
+    let w: egword_core::workfile::WorkFile = serde_json::from_str(data).map_err(|e| JsValue::from_str(&e.to_string()))?;
+    egword_core::workfile::dump(&w).map_err(|e| JsValue::from_str(&e))
+}
+
+/// 作業ファイル（.tom）を読む。WorkFile の JSON を返す
+#[wasm_bindgen]
+pub fn work_load(text: &str) -> Result<String, JsValue> {
+    let w = egword_core::workfile::load(text).map_err(|e| JsValue::from_str(&e))?;
+    serde_json::to_string(&w).map_err(|e| JsValue::from_str(&e.to_string()))
+}
+
+/// 作業ファイルらしいか
+#[wasm_bindgen]
+pub fn work_looks_like(text: &str) -> bool { egword_core::workfile::looks_like(text) }

@@ -12,7 +12,7 @@ import { openConfigEditor } from './configform';
 import { DroppedFile, installFileDrop } from './drop';
 import { createEditor, fontSize, fontTheme, resetDoc, setPageStarts } from './editor';
 import { Action, PALETTE } from './palette';
-import { ConfigFile, ImageSet, TextFile, basename, dirname, platform } from './platform';
+import { ConfigFile, ImageSet, TextFile, WORK_EXT, basename, dirname, isWorkName, platform, relativePath, resolveRelative } from './platform';
 import { OutlineItem, markOutline, renderOutline } from './outline';
 import { Preview, PreviewBook } from './preview';
 
@@ -38,6 +38,9 @@ let dirty = false;
 let editRev = 0;                // 書き換えるたびに増やす。保存のあいだの書き換えを見落とさないため
 let images: ImageSet | null = null;
 let config: ConfigFile | null = null;
+/** 作業ファイル（拡張子は WORK_EXT）を開いているとき。doc は作業ファイルそのもの。本文の元のテキストと、本文を書き出すときの文字コード */
+interface WorkState { source: { path: string; rel?: string } | null; textName: string; encoding: string; crlf: boolean }
+let work: WorkState | null = null;
 let pageStarts: number[] = [1];
 let problems: Problem[] = [];
 let built = false;
@@ -426,16 +429,17 @@ async function exportEpub() {
 // ================================================================ ファイル
 
 const TEXT_EXT = /\.(txt|text|aozora)$/i;
+const isOpenable = (n: string) => TEXT_EXT.test(n) || isWorkName(n);
 const IMG_EXT = /\.(jpe?g|png|gif|webp|svg)$/i;
 
 /** 窓に落としたファイルを開く：テキストは原稿として、画像（フォルダ）は画像に加え、.toml は設定として（.css もいっしょに） */
 async function openDropped(files: DroppedFile[], folder: string | null) {
-  const texts = files.filter((f) => TEXT_EXT.test(f.name));
+  const texts = files.filter((f) => isOpenable(f.name));
   const imgs = files.filter((f) => IMG_EXT.test(f.name));
   const toml = files.find((f) => /\.toml$/i.test(f.name));
   const css = files.find((f) => /\.css$/i.test(f.name));
   if (!texts.length && !imgs.length && !toml) {
-    await message('開けないファイルです', 'テキスト（.txt）、画像（JPEG・PNG・GIF・WebP・SVG）か画像のフォルダ、設定ファイル（.toml）を落としてください。');
+    await message('開けないファイルです', `テキスト（.txt）か作業ファイル（.${WORK_EXT}）、画像（JPEG・PNG・GIF・WebP・SVG）か画像のフォルダ、設定ファイル（.toml）を落としてください。`);
     return;
   }
   if (texts.length) {
@@ -467,7 +471,7 @@ async function openDropped(files: DroppedFile[], folder: string | null) {
 }
 
 function remember() {
-  if (!doc?.path) return;
+  if (!doc?.path || work) return;   // 作業ファイルは、画像と設定を自分の中に持つ
   store.set('doc:' + doc.path, JSON.stringify({ images: images?.path ?? null, config: config?.path ?? null }));
   store.set('lastFile', doc.path);
 }
@@ -484,6 +488,8 @@ async function confirmDiscard(): Promise<boolean> {
 async function loadText(f: TextFile) {
   let d: { text: string; encoding: string; label: string; bom: boolean };
   try { d = core.decode_text(f.bytes); } catch (e) { await message('開けませんでした', String(e)); return; }
+  if (isWorkName(f.name) || core.work_looks_like(d.text)) { await loadWork(f, d.text); return; }
+  work = null;
   crlf = d.text.includes('\r\n');
   const previousDir = doc?.path ? dirname(doc.path) : null;
   doc = f;
@@ -516,12 +522,137 @@ async function loadText(f: TextFile) {
       remember();
     }
   }
+  finishLoad();
+}
+
+function finishLoad() {
   updateSettingsBar();
   refreshPageStarts();
   problems = []; renderProblems(); hideTrail();
   convert();
   if (showOutline) refreshOutline();
   view.focus();
+}
+
+// ---------------------------------------------------------------- 作業ファイル（拡張子は WORK_EXT）
+
+interface WorkJson {
+  egword2epub_work: number; app?: string;
+  text: { name: string; source?: { path: string; rel?: string } | null; encoding: string; crlf: boolean };
+  images?: { path: string; rel?: string } | null;
+  config?: { name: string; text: string } | null;
+  css?: { name: string; text: string } | null;
+  body: { text: string };
+}
+
+const workDir = () => (doc?.path ? dirname(doc.path) : '');
+const CSS_IN_CONFIG = /^\s*css\s*=\s*["']([^"']+)["']/m;
+
+/** 絶対パスで、なければ作業ファイルからの相対パスで探す */
+async function findAt<T>(ref: { path: string; rel?: string } | null | undefined, open: (p: string) => Promise<T | null>): Promise<T | null> {
+  if (!ref) return null;
+  if (ref.path) { const r = await open(ref.path).catch(() => null); if (r) return r; }
+  if (ref.rel && workDir()) return open(resolveRelative(workDir(), ref.rel)).catch(() => null);
+  return null;
+}
+
+async function loadWork(f: TextFile, t: string) {
+  let w: WorkJson;
+  try { w = JSON.parse(core.work_load(t)); } catch (e) { await message('作業ファイルを開けません', String(e)); return; }
+  doc = f;
+  addRecent(f.path);
+  $('draft-state').textContent = '';
+  work = { source: w.text.source ?? null, textName: w.text.name || f.name.replace(/\.[^.]*$/, '') + '.txt',
+           encoding: w.text.encoding || 'utf-8', crlf: !!w.text.crlf };
+  encoding = 'utf-8'; encodingLabel = 'UTF-8（作業ファイル）'; bom = false; crlf = false;
+  resetDoc(view, w.body.text.replace(/\r\n?/g, '\n'), fontPx);
+  setDirty(false);
+  updateTitle();
+  config = w.config || w.css ? {
+    name: w.config?.name || '書誌', text: w.config?.text ?? '',
+    cssName: w.css?.name || (CSS_IN_CONFIG.exec(w.config?.text ?? '')?.[1]), css: w.css?.text,
+  } : null;
+  let lostImages = '';
+  if (w.images && platform.imagesAt) {
+    const set = await findAt(w.images, (p) => platform.imagesAt!(p));
+    if (set) setImages(set); else lostImages = w.images.path || w.images.rel || '';
+  } else if (w.images && platform.kind === 'browser') {
+    lostImages = w.images.path;
+  }
+  finishLoad();
+  if (lostImages) setStatus(`画像フォルダが見つかりません：${lostImages}（「選ぶ…」で選び直して保存してください）`, true);
+  else setStatus(`作業ファイルを開きました：${f.name}`);
+}
+
+/** いまの状態を作業ファイルの中身にする */
+function workBytes(): Uint8Array {
+  const dir = workDir();
+  const ref = (p?: string | null) => (p ? { path: p, rel: dir ? relativePath(dir, p) : '' } : null);
+  const w: WorkJson = {
+    egword2epub_work: 1, app: core.version(),
+    text: { name: work!.textName, source: ref(work!.source?.path), encoding: work!.encoding, crlf: work!.crlf },
+    images: ref(images?.path),
+    config: config ? { name: config.name, text: config.text } : null,
+    css: config?.cssName && config.css !== undefined ? { name: basename(config.cssName), text: config.css } : null,
+    body: { text: text() },
+  };
+  // 相対パスが作れない（元の場所が分からない）ものは、覚えていた相対パスを残す
+  if (w.text.source && !w.text.source.rel && work!.source?.rel) w.text.source.rel = work!.source.rel;
+  return new TextEncoder().encode(core.work_dump(JSON.stringify(w)));
+}
+
+/** いまのテキストを作業ファイルとして保存する（本文の元のテキストを覚える） */
+async function saveAsWork(): Promise<boolean> {
+  if (work) return save(true);
+  const before = { doc, work };
+  work = { source: doc?.path ? { path: doc.path } : null, textName: doc?.name ?? 'book.txt', encoding, crlf };
+  doc = { name: (doc?.name ?? 'book.txt').replace(/\.[^.]*$/, '') + '.' + WORK_EXT, bytes: new Uint8Array() };
+  const ok = await save(true);
+  if (!ok) { doc = before.doc; work = before.work; updateTitle(); return false; }
+  setStatus(`作業ファイルにしました：${doc!.name}（本文・書誌・CSS・画像フォルダの場所をまとめて保存します）`);
+  return true;
+}
+
+/** egword から書き出し直したテキストで、本文だけを入れ替える（書誌・CSS・画像はそのまま） */
+async function reimportBody() {
+  if (!work) {
+    await message('作業ファイルを開いていません', `本文の取り込み直しは、作業ファイル（.${WORK_EXT}）で使えます。いまのテキストは「…」の「作業ファイルとして保存…」で作業ファイルにできます。`);
+    return;
+  }
+  let f: TextFile | null = platform.openTextAt ? await findAt(work.source, (p) => platform.openTextAt!(p)) : null;
+  const where = work.source?.path ? `\n${work.source.path}` : '';
+  const i = f
+    ? await message('本文を取り込み直す', `「${f.name}」の中身で本文を入れ替えます。${where}\n\n書誌・CSS・画像フォルダはそのままです。このアプリで書き足した注記も、取り込むテキストのものに替わります（${isMac ? '⌘Z' : 'Ctrl+Z'} で戻せます）。`,
+      ['キャンセル', '別のテキストを選ぶ…', '取り込む'])
+    : await message('本文を取り込み直す', `取り込むテキストを選んでください。${work.source ? `前に取り込んだテキストが見つかりません。${where}` : ''}\n\n書誌・CSS・画像フォルダはそのままで、本文だけを入れ替えます（${isMac ? '⌘Z' : 'Ctrl+Z'} で戻せます）。`,
+      ['キャンセル', '選ぶ…']);
+  if (i <= 0) return;
+  if (i === 1) { f = await platform.openText(); if (!f) return; }
+  if (isWorkName(f!.name)) { await message('テキストを選んでください', '作業ファイルではなく、egword から書き出したテキストを選んでください。'); return; }
+  let d: { text: string; encoding: string };
+  try { d = core.decode_text(f!.bytes); } catch (e) { await message('読めませんでした', String(e)); return; }
+  const body = d.text.replace(/\r\n?/g, '\n');
+  if (body === text()) { setStatus('本文は同じでした（入れ替えていません）'); }
+  else {
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: body }, selection: { anchor: 0 },
+                    scrollIntoView: true, annotations: isolateHistory.of('full'), userEvent: 'input.reimport' });
+    setStatus(`本文を取り込み直しました：${f!.name}（書誌・CSS・画像はそのまま。保存すると作業ファイルに入ります）`);
+  }
+  work.source = f!.path ? { path: f!.path } : null;   // ブラウザでは場所が分からない
+  work.textName = f!.name; work.encoding = d.encoding; work.crlf = d.text.includes('\r\n');
+  setDirty(true);
+  view.focus();
+}
+
+/** 本文だけをテキストに書き出す（取り込んだときの文字コード・改行で） */
+async function exportBody() {
+  const enc = work?.encoding ?? encoding;
+  let t = text();
+  if (work ? work.crlf : crlf) t = t.replace(/\n/g, '\r\n');
+  let bytes: Uint8Array;
+  try { bytes = core.encode_text(t, enc, false); } catch { bytes = core.encode_text(t, 'utf-8', false); }
+  const f = await platform.saveTextAs(work?.textName ?? doc?.name ?? 'book.txt', bytes, 'text');
+  if (f) setStatus(`本文を書き出しました：${f.name}`);
 }
 
 async function openFile() {
@@ -539,7 +670,7 @@ function encodeCurrent(): Uint8Array | null {
 }
 
 async function save(as = false): Promise<boolean> {
-  let bytes = encodeCurrent();
+  let bytes = work ? workBytes() : encodeCurrent();
   if (!bytes) {
     const i = await message(`${encodingLabel} で保存できない文字があります`, 'UTF-8 で保存しますか？', ['キャンセル', 'UTF-8 で保存']);
     if (i !== 1) return false;
@@ -549,9 +680,12 @@ async function save(as = false): Promise<boolean> {
   const rev = editRev;   // 書き出す中身の版。保存の窓や書き込みのあいだに書き換えたら、変更ありのままにする
   const f = !as && doc && platform.canSaveInPlace(doc)
     ? await platform.saveText(doc, bytes)
-    : await platform.saveTextAs(doc?.name ?? 'book.txt', bytes);
+    : await platform.saveTextAs(doc?.name ?? 'book.txt', bytes, work ? 'work' : 'text');
   if (!f) return false;
+  const moved = work && f.path && f.path !== doc?.path;
   doc = f;
+  // 作業ファイルの場所が決まったので、相対パスを付け直して書き直す
+  if (moved) { const again = await platform.saveText(f, workBytes()).catch(() => null); if (again) doc = again; }
   setDirty(editRev !== rev);
   updateTitle();
   remember();
@@ -563,7 +697,7 @@ async function save(as = false): Promise<boolean> {
 
 async function newFile() {
   if (!(await confirmDiscard())) return;
-  doc = null; encoding = 'utf-8'; encodingLabel = 'UTF-8'; bom = false; crlf = false;
+  doc = null; work = null; encoding = 'utf-8'; encodingLabel = 'UTF-8'; bom = false; crlf = false;
   resetDoc(view, '', fontPx);
   setDirty(false); updateTitle(); refreshPageStarts();
   problems = []; renderProblems(); built = false; preview.setBook(null);
@@ -585,6 +719,7 @@ async function pickImages() {
   if (!set) return;
   setImages(set);
   remember();
+  if (work) setDirty(true);
   convert();
 }
 
@@ -633,6 +768,7 @@ async function pickConfig() {
   if (!c) return;
   config = c;
   remember();
+  if (work) setDirty(true);
   updateSettingsBar();
   if (c.cssName && !c.css) {
     await message('CSS が見つかりません', `設定の css にある「${c.cssName}」が読めませんでした。` +
@@ -647,8 +783,15 @@ async function editConfigFile() {
   const isNew = !config;
   const result = await openConfigEditor({
     name: cur.name, path: cur.path, text: isNew ? null : cur.text, newTitle: stem,
-    cssExists: (name) => platform.cssExists(cur, name),
+    cssExists: async (name) => (work ? basename(name) === basename(cur.cssName ?? '') && cur.css !== undefined : platform.cssExists(cur, name)),
     pickCss: async () => {
+      if (work) {
+        // 作業ファイルでは、CSS の中身を作業ファイルに入れる
+        const c = await platform.pickCssText();
+        if (!c) return null;
+        cur = { ...cur, cssName: c.name, css: c.text };
+        return c.name;
+      }
       const r = await platform.pickCss(cur);
       if (!r) return null;
       cur = r.config;
@@ -656,6 +799,13 @@ async function editConfigFile() {
     },
     pickImage: async (title) => pickImageName(title),
     save: async (t) => {
+      if (work) {
+        const name = CSS_IN_CONFIG.exec(t)?.[1];
+        const keep = name && cur.cssName && basename(name) === basename(cur.cssName);
+        config = cur = { name: cur.name, text: t, cssName: name, css: keep ? cur.css : undefined };
+        setDirty(true); updateSettingsBar(); convert();
+        return { name: cur.name, path: undefined };
+      }
       const saved = await platform.saveConfig(cur, t);
       if (!saved) return null;
       cur = saved;
@@ -1035,6 +1185,9 @@ const COMMANDS: Record<string, Command> = {
   'file.save': { label: '保存', run: () => save(), key: 'Mod-s' },
   'file.saveAs': { label: '別名で保存…', run: () => save(true), key: 'Mod-Shift-s' },
   'file.images': { label: '画像フォルダを選ぶ…', run: pickImages },
+  'file.saveWork': { label: '作業ファイルとして保存…', run: saveAsWork },
+  'file.reimport': { label: '本文を取り込み直す…', run: reimportBody },
+  'file.exportBody': { label: '本文をテキストに書き出す…', run: exportBody },
   'file.reloadImages': { label: '画像フォルダを読み直す', run: reloadImages },
   'file.recent': { label: '最近使ったファイル…', run: openRecent },
   'file.clearRecent': { label: '一覧を消す', run: () => { store.set('recent', '[]'); installMenu(); } },
@@ -1188,13 +1341,26 @@ function wire() {
   on('btn-new', newFile);
   on('btn-open', openFile);
   on('btn-save', () => save());
+  on('btn-more', () => {
+    const r = $('btn-more').getBoundingClientRect();
+    const cmd = (id: string, hint?: string): MenuEntry => ({ label: COMMANDS[id].label, hint, run: () => runCommand(id, 'ctx') });
+    showContextMenu(r.left, r.bottom + 2, [
+      cmd('file.saveWork', `本文・書誌・CSS・画像フォルダの場所を一つのファイル（.${WORK_EXT}）にまとめる`),
+      { ...cmd('file.reimport', 'egword から書き出し直したテキストで、本文だけを入れ替える'), disabled: !work },
+      cmd('file.exportBody', '本文だけをテキストに書き出す'),
+      { sep: true },
+      cmd('file.saveAs'),
+      cmd('file.drafts'),
+      ...(platform.kind === 'desktop' ? [cmd('file.recent')] : []),
+    ]);
+  });
   on('btn-check', () => { convert(); if (isNarrow() && problems.length) showTab('problems'); });
   on('btn-export', exportEpub);
   on('img-pick', pickImages);
   on('img-reload', reloadImages);
   on('cfg-pick', pickConfig);
   on('cfg-edit', editConfigFile);
-  on('cfg-clear', () => { config = null; remember(); updateSettingsBar(); convert(); });
+  on('cfg-clear', () => { config = null; remember(); if (work) setDirty(true); updateSettingsBar(); convert(); });
   on('pv-next', () => preview.step(1));
   on('pv-prev', () => preview.step(-1));
   on('pv-refresh', () => convert());
@@ -1454,7 +1620,7 @@ async function main() {
     // Finder で開いた・アイコンに落とした・もう一度起動したときのファイルを、この窓で開く
     const takeOpened = async () => {
       const paths: string[] = await (window as any).__TAURI__.core.invoke('take_opened');
-      const p = paths.filter((x) => /\.(txt|text|aozora)$/i.test(x)).pop() ?? paths.pop();
+      const p = paths.filter(isOpenable).pop() ?? paths.pop();
       if (p) await openPath(p);
     };
     ev.listen('open-file', () => { takeOpened().catch((e) => message('開けませんでした', String(e))); });

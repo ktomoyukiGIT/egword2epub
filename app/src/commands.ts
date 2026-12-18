@@ -68,7 +68,7 @@ export function menuSpec(commands: Record<string, Command>, isMac: boolean, rece
   const recentMenu: MenuSpec = { label: '最近使ったファイル', items: recent.length
     ? [...recent.map((p, i) => ({ id: `recent:${i}`, label: recent.filter((q) => base(q) === base(p)).length > 1 ? `${base(p)}（${p}）` : base(p) })), sep, c('file.clearRecent')]
     : [{ id: 'file.recent', label: '（まだありません）' }] };
-  menus.push({ label: 'ファイル', items: [c('file.new'), c('file.open'), recentMenu, sep, c('file.save'), c('file.saveAs'), sep,
+  menus.push({ label: 'ファイル', items: [c('file.new'), c('file.open'), recentMenu, sep, c('file.save'), c('file.saveAs'), c('file.saveWork'), sep, c('file.reimport'), c('file.exportBody'), sep,
     c('file.images'), c('file.reloadImages'), c('file.config'), c('file.editConfig'), sep, c('file.export'), sep, c('file.drafts'), c('file.reveal'),
     ...(isMac ? [] : [sep, c('file.quit')])] });
   menus.push({ label: '編集', items: [{ ...c('edit.undo'), accel: 'CmdOrCtrl+Z' }, { ...c('edit.redo'), accel: 'Shift+CmdOrCtrl+Z' }, sep,

@@ -8,6 +8,9 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, FilePath};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
+/// 作業ファイルの拡張子（app/src/platform.ts の WORK_EXT とそろえる）
+const WORK_EXT: &str = "e2eproj";
+
 fn path_string(p: Option<FilePath>) -> Option<String> {
     p.and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned())
 }
@@ -17,7 +20,7 @@ fn path_string(p: Option<FilePath>) -> Option<String> {
 async fn pick_file(app: tauri::AppHandle, kind: String) -> Option<String> {
     let d = app.dialog().file();
     let d = match kind.as_str() {
-        "text" => d.add_filter("テキスト", &["txt"]).add_filter("すべて", &["*"]),
+        "text" => d.add_filter("テキスト・作業ファイル", &["txt", WORK_EXT]).add_filter("すべて", &["*"]),
         "config" => d.add_filter("設定ファイル", &["toml"]),
         "css" => d.add_filter("CSS", &["css"]).add_filter("すべて", &["*"]),
         _ => d,
@@ -37,6 +40,7 @@ async fn save_dialog(app: tauri::AppHandle, name: String, kind: String) -> Optio
     let d = app.dialog().file().set_file_name(&name);
     let d = match kind.as_str() {
         "text" => d.add_filter("テキスト", &["txt"]),
+        "work" => d.add_filter("egword2EPUB の作業ファイル", &[WORK_EXT]),
         "config" => d.add_filter("設定ファイル", &["toml"]),
         "epub" => d.add_filter("EPUB", &["epub"]),
         _ => d,

@@ -30,7 +30,9 @@ export interface Platform {
   openText(): Promise<TextFile | null>;
   openTextAt?(path: string): Promise<TextFile | null>;
   saveText(f: TextFile, bytes: Uint8Array): Promise<TextFile | null>;   // 書き戻せなければ「名前を付けて保存」
-  saveTextAs(name: string, bytes: Uint8Array): Promise<TextFile | null>;
+  saveTextAs(name: string, bytes: Uint8Array, kind?: 'text' | 'work'): Promise<TextFile | null>;
+  /** CSS を選んで中身を読む（作業ファイルに入れる） */
+  pickCssText(): Promise<{ name: string; text: string } | null>;
   pickImages(near?: TextFile | null): Promise<ImageSet | null>;
   imagesNear?(f: TextFile): Promise<ImageSet | null>;     // テキストと同じフォルダの画像（デスクトップ版）
   imagesAt?(path: string): Promise<ImageSet | null>;
@@ -51,6 +53,11 @@ export interface Platform {
 }
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|svg)$/i;
+
+/** 作業ファイルの拡張子（ここと desktop/src/main.rs の WORK_EXT、mac/Info.plist、tauri.conf.json の fileAssociations をそろえる） */
+export const WORK_EXT = 'e2eproj';
+/** 作業ファイルの名前か */
+export const isWorkName = (name: string) => name.toLowerCase().endsWith('.' + WORK_EXT);
 
 function dirname(p: string): string {
   const i = Math.max(p.lastIndexOf('/'), p.lastIndexOf('\\'));
@@ -111,12 +118,17 @@ class DesktopPlatform implements Platform {
     try { return { name: basename(path), path, bytes: await readFile(path) }; } catch { return null; }
   }
   async saveText(f: TextFile, bytes: Uint8Array) {
-    if (!f.path) return this.saveTextAs(f.name, bytes);
+    if (!f.path) return this.saveTextAs(f.name, bytes, isWorkName(f.name) ? 'work' : 'text');
     await writeFile(f.path, bytes);
     return { ...f, bytes };
   }
-  async saveTextAs(name: string, bytes: Uint8Array) {
-    const path: string | null = await tauriInvoke('save_dialog', { name, kind: 'text' });
+  async pickCssText() {
+    const path: string | null = await tauriInvoke('pick_file', { kind: 'css' });
+    if (!path) return null;
+    return { name: basename(path), text: new TextDecoder().decode(await readFile(path)) };
+  }
+  async saveTextAs(name: string, bytes: Uint8Array, kind: 'text' | 'work' = 'text') {
+    const path: string | null = await tauriInvoke('save_dialog', { name, kind });
     if (!path) return null;
     await writeFile(path, bytes);
     return { name: basename(path), path, bytes };
@@ -221,13 +233,13 @@ class BrowserPlatform implements Platform {
     if (hasFS) {
       try {
         const [h] = await (window as any).showOpenFilePicker({
-          types: [{ description: 'テキスト', accept: { 'text/plain': ['.txt'] } }],
+          types: [{ description: 'テキスト・作業ファイル', accept: { 'text/plain': ['.txt', '.' + WORK_EXT] } }],
         });
         const file: File = await h.getFile();
         return { name: file.name, handle: h, bytes: new Uint8Array(await file.arrayBuffer()) };
       } catch { return null; }
     }
-    const [file] = await pickWithInput('.txt,text/plain', false);
+    const [file] = await pickWithInput(`.txt,.${WORK_EXT},text/plain`, false);
     return file ? { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) } : null;
   }
 
@@ -240,14 +252,21 @@ class BrowserPlatform implements Platform {
         return { ...f, bytes };
       } catch { /* 書き戻せなければ下へ */ }
     }
-    return this.saveTextAs(f.name, bytes);
+    return this.saveTextAs(f.name, bytes, isWorkName(f.name) ? 'work' : 'text');
   }
 
-  async saveTextAs(name: string, bytes: Uint8Array) {
+  async pickCssText() {
+    const [f] = await pickWithInput('.css,text/css', false);
+    return f ? { name: f.name, text: await f.text() } : null;
+  }
+
+  async saveTextAs(name: string, bytes: Uint8Array, kind: 'text' | 'work' = 'text') {
     if (typeof (window as any).showSaveFilePicker === 'function') {
       try {
         const h = await (window as any).showSaveFilePicker({
-          suggestedName: name, types: [{ description: 'テキスト', accept: { 'text/plain': ['.txt'] } }],
+          suggestedName: name, types: [kind === 'work'
+            ? { description: 'egword2EPUB の作業ファイル', accept: { 'text/plain': ['.' + WORK_EXT] } }
+            : { description: 'テキスト', accept: { 'text/plain': ['.txt'] } }],
         });
         const w = await h.createWritable();
         await w.write(bytes);
@@ -338,4 +357,4 @@ class BrowserPlatform implements Platform {
 }
 
 export const platform: Platform = (window as any).__TAURI__ ? new DesktopPlatform() : new BrowserPlatform();
-export { basename, dirname };
+export { basename, dirname, relativePath, resolveRelative };

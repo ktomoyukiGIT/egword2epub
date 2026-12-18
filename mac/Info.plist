@@ -32,6 +32,18 @@
 	<array>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>egword2EPUB の作業ファイル</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>jp.tomoyuki.egword2epub.work</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>テキスト</string>
 			<key>CFBundleTypeRole</key>
 			<string>Editor</string>
@@ -41,6 +53,26 @@
 			<array>
 				<string>public.plain-text</string>
 			</array>
+		</dict>
+	</array>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>jp.tomoyuki.egword2epub.work</string>
+			<key>UTTypeDescription</key>
+			<string>egword2EPUB の作業ファイル</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>e2eproj</string>
+				</array>
+			</dict>
 		</dict>
 	</array>
 	<key>NSHighResolutionCapable</key>
