@@ -16,6 +16,11 @@ pub fn decoration(name: &str) -> Option<&'static str> {
         "傍点" => "bouten", "白ゴマ傍点" => "bouten-wsesame", "丸傍点" => "bouten-circle", "白丸傍点" => "bouten-wcircle",
         "傍線" => "bosen", "二重傍線" => "bosen-double", "鎖線" => "bosen-dotted", "破線" => "bosen-dashed",
         "波線" => "bosen-wave", "太字" => "bold", "斜体" => "italic", "縦中横" => "tcy", "罫囲み" => "kakomi",
+        "黒三角傍点" => "bouten-triangle", "白三角傍点" => "bouten-wtriangle", "二重丸傍点" => "bouten-dcircle",
+        "蛇の目傍点" => "bouten-janome", "ばつ傍点" => "bouten-x",
+        "上付き小文字" | "行右小書き" => "sup", "下付き小文字" | "行左小書き" => "sub",
+        "同行大見出し" => "dogyo dogyo-o", "同行中見出し" => "dogyo dogyo-naka", "同行小見出し" => "dogyo dogyo-ko",
+        "窓大見出し" => "mado mado-o", "窓中見出し" => "mado mado-naka", "窓小見出し" => "mado mado-ko",
         _ => return None,
     })
 }

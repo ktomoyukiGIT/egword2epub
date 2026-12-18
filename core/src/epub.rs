@@ -66,6 +66,7 @@ h2.o-midashi, h3.naka-midashi, h4.ko-midashi { margin-left: 0; margin-top: 1em; 
 .tocpage p.toc3 { margin-top: 0; margin-left: 4em; }
 .yoko { margin: 1em 0; }
 div.chisoroe { margin-top: 0; margin-left: 2em; }
+.left { text-emphasis-position: under right; -webkit-text-emphasis-position: under right; -epub-text-emphasis-position: under right; text-underline-position: under; -webkit-text-underline-position: under; -epub-text-underline-position: under; }
 div.kakomi { margin: 1em 0; }
 .list li { margin-top: 0; margin-left: 1em; }
 ol.list li { margin-top: 0; margin-left: 2em; }

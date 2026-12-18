@@ -207,6 +207,9 @@ pub fn indent_block(first: i32, rest: Option<i32>) -> JsValue { to_js(&editops::
 #[wasm_bindgen] pub fn fullwidth(n: i32) -> String { editops::fullwidth(n as i64) }
 #[wasm_bindgen]
 pub fn page_start_lines(text: &str) -> Vec<u32> { editops::page_start_lines(text).into_iter().map(|x| x as u32).collect() }
+/// エディタに頁の区切りを出す行（改ページの注記の次の行から）
+#[wasm_bindgen]
+pub fn page_display_lines(text: &str) -> Vec<u32> { editops::page_display_lines(text).into_iter().map(|x| x as u32).collect() }
 #[wasm_bindgen] pub fn version() -> String { env!("CARGO_PKG_VERSION").into() }
 
 /// 設定ファイルを確かめる。問題があればその説明、なければ undefined

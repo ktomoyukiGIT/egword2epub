@@ -12,6 +12,7 @@ static MAIL_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("(?<![\\w.@/])([A-Za-z0-
 static XH_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("((?:Ｘ|X)\\s*[：:]\\s*)@([A-Za-z0-9_]{1,15})"));
 static POSTFIX_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」[はに](.+)"));
 /// ［＃「X」に「Y」のルビ］［＃「X」の左に「Y」のルビ］［＃「X」に「ママ」の注記］
+static LEFT_POSTFIX_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」の左に(.+)"));
 static NOTE_RUBY_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("「([^」]+)」(の左)?に「([^」]+)」の(ルビ|注記)"));
 /// ［＃参照（ID）：表示］［＃外部リンク（URL）：表示］（SoraEPUB の拡張）
 static XREF_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("参照（([A-Za-z0-9_\\-]{1,64})）：(.+)"));
@@ -82,6 +83,12 @@ fn base_pattern() -> String {
 /// 注記の名前（「傍線」「１段階小さな文字」など）→ class
 pub fn decoration_class(name: &str) -> Option<String> {
     if let Some(c) = decoration(name) { return Some(c.to_string()); }
+    // 左に傍点・左に傍線など（縦書きでは左、横書きでは下に付く）
+    if let Some(rest) = name.strip_prefix("左に") {
+        if let Some(c) = decoration(rest).filter(|c| c.starts_with("bouten") || c.starts_with("bosen")) {
+            return Some(format!("{} left", c));
+        }
+    }
     SIZE_RE.fullmatch(name).map(|m| size_class(g(&m, 1).unwrap(), g(&m, 2).unwrap()))
 }
 
@@ -233,6 +240,20 @@ fn annotation(ctx: &mut Context, mut nodes: Vec<Node>, body: &str) -> Vec<Node> 
             return nodes;
         }
     }
+    // ［＃「X」の左に傍点］など
+    if let Some(m) = LEFT_POSTFIX_RE.fullmatch(body) {
+        if let Some(cls) = decoration_class(&format!("左に{}", g(&m, 2).unwrap())) {
+            let target = g(&m, 1).unwrap();
+            if let Some(k) = plain(&nodes).rfind(target) {
+                return wrap(&nodes, k, k + target.len(), &cls);
+            }
+            ctx.warn(format!("後置注記の対象「{}」が、注記より前の同じ行に見つからない", target));
+            return nodes;
+        }
+    }
+    if let Some(n) = crate::aozora::inline_annotation(ctx, &nodes, body) {
+        return n;
+    }
     if body == "割り注" {
         nodes.push(Node::RangeMark { key: body.to_string(), open: true, cls: "warichu".into() });
         return nodes;
@@ -242,15 +263,16 @@ fn annotation(ctx: &mut Context, mut nodes: Vec<Node>, body: &str) -> Vec<Node> 
         return nodes;
     }
     if let Some(cls) = decoration_class(body) {
-        let key = if decoration(body).is_none() {
-            format!("{}文字", g(&SIZE_RE.fullmatch(body).unwrap(), 2).unwrap())
-        } else { body.to_string() };
+        let key = match SIZE_RE.fullmatch(body) {
+            Some(m) => format!("{}文字", g(&m, 2).unwrap()),
+            None => body.to_string(),
+        };
         nodes.push(Node::RangeMark { key, open: true, cls });
         return nodes;
     }
     if let Some(stem) = body.strip_suffix("終わり") {
         let key = size_end(body).unwrap_or(stem);
-        if decoration(key).is_some() || key == "小さな文字" || key == "大きな文字" || key == "割り注" {
+        if decoration_class(key).is_some() || key == "小さな文字" || key == "大きな文字" || key == "割り注" {
             nodes.push(Node::RangeMark { key: key.to_string(), open: false, cls: String::new() });
             return nodes;
         }
@@ -269,7 +291,9 @@ pub fn parse_inline(ctx: &mut Context, text: &str) -> Vec<Node> {
         push_text(&mut nodes, &text[pos..start(&m)]);
         pos = end(&m);
         if has(&m, "gaiji") {
-            let s = gaiji(ctx, gn(&m, "gaiji_body").unwrap());
+            let body = gn(&m, "gaiji_body").unwrap();
+            if let Some(n) = crate::aozora::image_gaiji(ctx, body) { nodes.push(n); continue; }
+            let s = gaiji(ctx, body);
             push_text(&mut nodes, &s);
         } else if has(&m, "ann") {
             nodes = annotation(ctx, nodes, gn(&m, "ann_body").unwrap());
@@ -393,6 +417,9 @@ pub fn render_inline(ctx: &mut Context, nodes: &[Node], rp: RenderPos) -> String
             Node::Ruby(base, rt) => {
                 let b = render_inline(ctx, base, rp);
                 out.push_str(&format!("<ruby>{}<rt>{}</rt></ruby>", b, esc_nq(rt)));
+            }
+            Node::Span(cls, _) if cls.starts_with(crate::aozora::IMG_MARK) => {
+                out.push_str(&crate::aozora::render_image(cls));
             }
             Node::Span(cls, c) if cls.starts_with(LINK_MARK) => {
                 // リンクの中は自動リンクにしない

@@ -129,6 +129,7 @@ pub fn build_book(input: &ConvertInput) -> Result<Book, ConvertError> {
     ctx.encoding = input.encoding.name().into();
     // SoraEPUB・tomBinder の書き方の注（［＃注参照：ID］）を、egword の書き出しと同じ形にしてから組む
     let expanded = crate::explicit_notes::expand(&mut ctx, &raw);
+    let expanded = crate::aozora::preprocess(&expanded);
     let pages = split_pages(&expanded);
     let (files, nav) = build_pages(&mut ctx, &raw, &pages, conf, input.fallback_title)?;
     let empty = Table::new();

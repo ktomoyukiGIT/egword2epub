@@ -406,6 +406,7 @@ pub fn parse_lines(ctx: &mut Context, lines0: &[String]) -> Vec<Block> {
             append!(y);
             continue;
         }
+        if s == "［＃本文終わり］" { continue; }
         if let Some(m) = SEP_RE.fullmatch(s) { append!(parse_sep(g(&m, 1).or(g(&m, 2)).or(g(&m, 3)).unwrap_or(""))); continue; }
         if let Some(m) = FIG_RE.fullmatch(s) {
             let f = parse_figure(ctx, g(&m, 1).unwrap(), g(&m, 2));

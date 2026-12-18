@@ -94,3 +94,26 @@ table.tbl { writing-mode: horizontal-tb; -webkit-writing-mode: horizontal-tb; -e
 table.tbl th, table.tbl td { border: 1px solid currentColor; padding: 0.2em 0.5em; text-align: start; vertical-align: top; }
 /* 相互参照（［＃参照（ID）：表示］） */
 a.xref { text-decoration: none; }
+/* 傍点の種類と、左（横書きでは下）に付ける傍点・傍線（［＃「X」の左に傍点］） */
+.bouten-triangle { text-emphasis-style: filled triangle; -webkit-text-emphasis-style: filled triangle; -epub-text-emphasis-style: filled triangle; }
+.bouten-wtriangle { text-emphasis-style: open triangle; -webkit-text-emphasis-style: open triangle; -epub-text-emphasis-style: open triangle; }
+.bouten-dcircle { text-emphasis-style: filled double-circle; -webkit-text-emphasis-style: filled double-circle; -epub-text-emphasis-style: filled double-circle; }
+.bouten-janome { text-emphasis-style: open double-circle; -webkit-text-emphasis-style: open double-circle; -epub-text-emphasis-style: open double-circle; }
+.bouten-x { text-emphasis-style: "×"; -webkit-text-emphasis-style: "×"; -epub-text-emphasis-style: "×"; }
+.left { text-emphasis-position: over left; -webkit-text-emphasis-position: over left; -epub-text-emphasis-position: over left;
+        text-underline-position: left; -webkit-text-underline-position: left; -epub-text-underline-position: left; }
+/* 上付き・下付きの小文字、行右小書き・行左小書き */
+.sup { font-size: 0.6em; vertical-align: super; line-height: 1; }
+.sub { font-size: 0.6em; vertical-align: sub; line-height: 1; }
+/* 漢文：返り点（左下）と訓点送り仮名（右） */
+.kaeriten { font-size: 0.5em; vertical-align: sub; line-height: 1; }
+.kunten { font-size: 0.5em; vertical-align: super; line-height: 1; }
+/* 同行見出し・窓見出し（本文と同じ行に置く見出し） */
+.dogyo, .mado { font-weight: bold; }
+.dogyo-o, .mado-o { font-size: 1.4em; }
+.dogyo-naka, .mado-naka { font-size: 1.2em; }
+.dogyo-ko, .mado-ko { font-size: 1.05em; }
+.mado { border: 1px solid currentColor; padding: 0 0.2em; margin-inline-end: 0.5em; }
+/* 行の中の画像（画像外字・行の中の図） */
+img.gaiji { height: 1em; width: auto; vertical-align: text-bottom; }
+img.inline-fig { max-height: 3em; width: auto; vertical-align: middle; }

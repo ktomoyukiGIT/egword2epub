@@ -26,7 +26,11 @@ pub fn decoration_forms(name: &str) -> Option<(String, String, String)> {
     let (post, end) = match name {
         "傍点" | "白ゴマ傍点" | "丸傍点" | "白丸傍点" | "傍線" | "二重傍線" | "鎖線" | "破線" | "波線" =>
             (format!("に{}", name), format!("{}終わり", name)),
-        "太字" | "斜体" | "縦中横" | "罫囲み" | "大見出し" | "中見出し" | "小見出し" => (format!("は{}", name), format!("{}終わり", name)),
+        "黒三角傍点" | "白三角傍点" | "二重丸傍点" | "蛇の目傍点" | "ばつ傍点" => (format!("に{}", name), format!("{}終わり", name)),
+        "左に傍点" | "左に傍線" => (format!("の{}", name), format!("{}終わり", name)),
+        "太字" | "斜体" | "縦中横" | "罫囲み" | "大見出し" | "中見出し" | "小見出し"
+        | "上付き小文字" | "下付き小文字" | "行右小書き" | "行左小書き"
+        | "同行大見出し" | "同行中見出し" | "同行小見出し" | "窓大見出し" | "窓中見出し" | "窓小見出し" => (format!("は{}", name), format!("{}終わり", name)),
         "１段階小さな文字" | "２段階小さな文字" => (format!("は{}", name), "小さな文字終わり".into()),
         "１段階大きな文字" | "２段階大きな文字" => (format!("は{}", name), "大きな文字終わり".into()),
         "割り注" => (format!("は{}", name), "割り注終わり".into()),
@@ -108,6 +112,24 @@ pub fn page_start_lines(text: &str) -> Vec<usize> {
         let line = i + 1;
         if is_pagebreak_line(l) { starts.push(line); continue; }
         for _ in l.matches('\u{0C}') { starts.push(line); }
+    }
+    starts
+}
+
+/// エディタに頁の区切りを出す行（1 から）。改ページの注記や、行の終わりの改ページ記号のときは、
+/// その次の行から新しい頁とみなす（注記の後で頁が改まる）。行の頭や途中の改ページ記号は、その行から
+pub fn page_display_lines(text: &str) -> Vec<usize> {
+    let norm;
+    let text = if text.contains('\r') { norm = text.replace("\r\n", "\n").replace('\r', "\n"); norm.as_str() } else { text };
+    let mut starts = vec![1];
+    for (i, l) in text.split('\n').enumerate() {
+        let line = i + 1;
+        if is_pagebreak_line(l) { starts.push(line + 1); continue; }
+        let n = l.matches('\u{0C}').count();
+        if n == 0 { continue; }
+        let after = l.rsplit('\u{0C}').next().unwrap_or("");
+        let tail_empty = after.trim_matches(|c| c == ' ' || c == '\t' || c == '　').is_empty();
+        for k in 0..n { starts.push(if k + 1 == n && tail_empty { line + 1 } else { line }); }
     }
     starts
 }
@@ -332,6 +354,13 @@ pub fn source_position(text: &str, from: usize, to: usize, needle: &str) -> Opti
 #[cfg(test)]
 mod outline_tests {
     use super::*;
+
+    #[test]
+    fn page_marks_after_breaks() {
+        assert_eq!(page_display_lines("a\n［＃改ページ］\nb"), vec![1, 3]);
+        assert_eq!(page_display_lines("a\u{0C}\nb\n\u{0C}c"), vec![1, 2, 3]);
+        assert_eq!(page_display_lines("a\r\n［＃改丁］\r\nb"), vec![1, 3]);
+    }
 
     #[test]
     fn outline_finds_chapters_and_headings() {

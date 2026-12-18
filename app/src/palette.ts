@@ -9,7 +9,8 @@ export type Action =
   | { t: 'opener' } | { t: 'chapter' } | { t: 'indent' } | { t: 'raise' } | { t: 'raiseHere' } | { t: 'raiseBlock' } | { t: 'indentBlock' }
   | { t: 'ruby' } | { t: 'periodical' } | { t: 'gaiji' } | { t: 'figure' }
   | { t: 'sideRuby'; left: boolean; kind: 'ルビ' | '注記' } | { t: 'widthBlock' }
-  | { t: 'note'; kind: '脚注' | '文末注' } | { t: 'table' } | { t: 'xref' } | { t: 'anchor' } | { t: 'extlink' };
+  | { t: 'note'; kind: '脚注' | '文末注' } | { t: 'table' } | { t: 'xref' } | { t: 'anchor' } | { t: 'extlink' }
+  | { t: 'kaeriten' } | { t: 'okuri' } | { t: 'accent' } | { t: 'imageGaiji' } | { t: 'teisei'; mama: boolean };
 
 export interface Item { label: string; hint: string; action: Action; key?: string }
 export interface Section { title: string; items: Item[]; open?: boolean }
@@ -24,16 +25,32 @@ export const PALETTE: Section[] = [
     { label: '章…', hint: 'この頁を目次に載せ、ここから新しい章（本文には何も出ない）。「補遺／書誌」で階層。', action: { t: 'chapter' } },
     { label: '目次を置く', hint: 'ここに目次を作る。', action: { t: 'line', s: '［＃目次］' } },
     { label: '頁の左右中央', hint: 'この頁を中央に組む（献辞など）。', action: { t: 'line', s: '［＃ページの左右中央］' } },
+    { label: '本文終わり', hint: '本文の終わりの印 ［＃本文終わり］。本には何も出ない（このあとに底本などを書く）。', action: { t: 'line', s: '［＃本文終わり］' } },
   ] },
-  { title: '見出し', items: deco(['大見出し', '中見出し', '小見出し'], '選んだ文字を見出しに。選ばずに押すと始めと終わりを入れる。') },
+  { title: '見出し', items: [
+    ...deco(['大見出し', '中見出し', '小見出し'], '選んだ文字を見出しに。選ばずに押すと始めと終わりを入れる。'),
+    ...deco(['同行大見出し', '同行中見出し', '同行小見出し'], '選んだ文字を、本文と同じ行に続く見出しに。'),
+    ...deco(['窓大見出し', '窓中見出し', '窓小見出し'], '選んだ文字を、本文の行の頭に囲んで置く見出し（窓見出し）に。'),
+  ] },
   { title: 'ルビ・文字の飾り', open: true, items: [
     { label: 'ルビ…', hint: '選んだ文字にルビ。漢字以外や途中からの語には「｜」を自動で付ける。', action: { t: 'ruby' }, key: 'Mod-r' },
     { label: '誌名《《 》》', hint: '誌名・紙名。ルビと区別するために二重の《《 》》にする。', action: { t: 'periodical' } },
     { label: '外字…', hint: '※［＃「説明」、U+XXXX］ または JIS の面区点番号（第3水準1-85-25）の外字注記。', action: { t: 'gaiji' } },
     { label: '左にルビ…', hint: '選んだ文字の左（横書きでは下）にルビ。［＃「X」の左に「Y」のルビ］', action: { t: 'sideRuby', left: true, kind: 'ルビ' } },
     { label: '「ママ」などの注記…', hint: '選んだ文字の横に小さく「ママ」などを付ける。［＃「X」に「ママ」の注記］', action: { t: 'sideRuby', left: false, kind: '注記' } },
-    ...deco(['傍点', '白ゴマ傍点', '丸傍点', '白丸傍点', '傍線', '二重傍線', '鎖線', '破線', '波線', '太字', '斜体', '縦中横', '罫囲み'],
+    ...deco(['傍点', '白ゴマ傍点', '丸傍点', '白丸傍点', '黒三角傍点', '白三角傍点', '二重丸傍点', '蛇の目傍点', 'ばつ傍点',
+             '傍線', '二重傍線', '鎖線', '破線', '波線', '太字', '斜体', '縦中横', '罫囲み'],
             '選んだ文字に付ける。選ばずに押すと範囲の始めと終わりを入れる。'),
+    ...deco(['左に傍点', '左に傍線'], '選んだ文字の左（横書きでは下）に付ける。'),
+    ...deco(['上付き小文字', '下付き小文字', '行右小書き', '行左小書き'], '選んだ文字を小さく上・下（行の右・左）に寄せる。数式・化学式・注の記号など。'),
+    { label: '画像外字…', hint: '外字を画像で入れる。※［＃画像外字（画像）：説明］（SoraEPUB と同じ書き方）。', action: { t: 'imageGaiji' } },
+  ] },
+  { title: '漢文・踊り字・欧文', items: [
+    { label: '返り点…', hint: 'カーソルの位置に返り点 ［＃レ］［＃一］［＃上レ］ など。字の左下に小さく出る。', action: { t: 'kaeriten' } },
+    { label: '訓点送り仮名…', hint: 'カーソルの位置に ［＃（ヲ）］。字の右下に小さく出る。', action: { t: 'okuri' } },
+    { label: 'くの字点（／＼）', hint: '二字分の踊り字 〳〵 を、青空文庫の書き方 ／＼ で入れる。', action: { t: 'here', s: '／＼' } },
+    { label: '濁点付きくの字点（／″＼）', hint: '濁点付きの踊り字 〴〵 を、青空文庫の書き方 ／″＼ で入れる。', action: { t: 'here', s: '／″＼' } },
+    { label: 'アクセント分解…', hint: '欧文のアクセント付きの字を 〔cafe\'〕 の形で入れる（é になる）。選んだ文字を 〔〕 で囲む。', action: { t: 'accent' } },
   ] },
   { title: '割注', items: [
     { label: '割注', hint: '選んだ文字を割注（小さな字の2行）にする。右の行と左の行の境目に ［＃改行］ を書く（なければ半分で折る）。', action: { t: 'decorate', name: '割り注' } },
@@ -71,6 +88,10 @@ export const PALETTE: Section[] = [
   { title: '注（ID で結ぶ）', items: [
     { label: '脚注…', hint: 'カーソルの位置に ［＃注参照：ID］、その行の後ろに注の本文を入れる（SoraEPUB・tomBinder と同じ書き方）。egword の ※1 の形の注はそのままで構わない。', action: { t: 'note', kind: '脚注' } },
     { label: '文末注…', hint: '脚注と同じ形で、本の終わりにまとめる注。', action: { t: 'note', kind: '文末注' } },
+  ] },
+  { title: '校訂（本には出ない）', items: [
+    { label: '底本では…', hint: '選んだ文字が底本では違っていたことを書き残す ［＃「X」は底本では「Y」］。本には出ない。', action: { t: 'teisei', mama: false } },
+    { label: 'ママ', hint: '選んだ文字は底本のまま、と書き残す ［＃「X」はママ］。本には出ない（横に小さく出すなら「「ママ」などの注記…」）。', action: { t: 'teisei', mama: true } },
   ] },
   { title: 'リスト・表・リンク', items: [
     blk('箇条書き', '［＃ここから箇条書き］', '［＃ここで箇条書き終わり］', '選んだ行を箇条書きに（一行が一項目）。'),

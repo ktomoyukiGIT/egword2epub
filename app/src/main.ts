@@ -108,7 +108,7 @@ function updatePosition() {
 }
 
 function refreshPageStarts() {
-  pageStarts = Array.from(core.page_start_lines(text()));
+  pageStarts = Array.from(core.page_display_lines(text()));
   view.dispatch({ effects: setPageStarts.of(pageStarts) });
 }
 
@@ -771,6 +771,40 @@ async function perform(a: Action) {
         scrollIntoView: true, annotations: isolateHistory.of('full'), userEvent: 'input.annotation',
       });
       view.focus();
+      break;
+    }
+    case 'kaeriten': {
+      const k = await choose('返り点', ['レ', '一', '二', '三', '四', '上', '中', '下', '甲', '乙', '丙', '丁', '天', '地', '人', '一レ', '上レ', '甲レ', '天レ'],
+        '返り点を付ける字の直後で選んでください。');
+      if (!k) return;
+      replace(sel.to, sel.to, `［＃${k}］`);
+      break;
+    }
+    case 'okuri': {
+      const k = await askText('訓点送り仮名', '送り仮名', '', '例：ヲ・ニ・ス'); if (!k) return;
+      replace(sel.to, sel.to, `［＃（${k}）］`);
+      break;
+    }
+    case 'accent': {
+      if (selected.includes('\n')) { await message('一行の中で選んでください', 'アクセント分解は、一行の中で選んでください。'); return; }
+      const t = await askText('アクセント分解', '欧文（アクセントは字の後ろに記号で）', selected,
+        "例：cafe' → café、Ma:dchen → Mädchen、Espan~a → España。` ' ^ : ~ & , / _ と ae& oe& s&");
+      if (!t) return;
+      if (/[^\x20-\x7E]/.test(t)) { await message('半角の欧文で書いてください', 'アクセント分解の中は、半角の英数字と記号だけにしてください。'); return; }
+      replace(sel.from, sel.to, `〔${t}〕`);
+      break;
+    }
+    case 'imageGaiji': {
+      const img = await pickImageName('外字の画像を選ぶ'); if (!img) return;
+      const d = await askText('画像外字', '字の説明', '', '例：「木＋世」'); if (d === null) return;
+      replace(sel.from, sel.to, `※［＃画像外字（${img}）${d ? '：' + d : ''}］`);
+      break;
+    }
+    case 'teisei': {
+      if (!selected || selected.includes('\n') || /[「」［］]/.test(selected)) { await message('文字を選んでください', '注記を付ける文字を、一行の中で選んでください。'); return; }
+      if (a.mama) { replace(sel.to, sel.to, `［＃「${selected}」はママ］`); break; }
+      const y = await askText('底本では', `「${selected}」は、底本では何でしたか？`); if (!y) return;
+      replace(sel.to, sel.to, `［＃「${selected}」は底本では「${y}」］`);
       break;
     }
     case 'figure': {

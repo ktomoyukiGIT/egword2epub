@@ -14,6 +14,7 @@ pub mod epub;
 pub mod explicit_notes;
 pub mod inline;
 pub mod ir;
+pub mod aozora;
 pub mod jisx0213;
 pub mod notes;
 pub mod proof;
