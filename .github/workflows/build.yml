@@ -5,7 +5,6 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    branches: ["claude/project-thread-po6aga"]  # 試しに動かすため（あとで消す）
 permissions:
   contents: read
 jobs:

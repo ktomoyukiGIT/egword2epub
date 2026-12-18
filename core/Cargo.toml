@@ -1,6 +1,6 @@
 [package]
 name = "egword_core"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Egword の書き出しテキスト（青空文庫形式の注記）を EPUB3 にする変換の本体"
 license = "MIT"
