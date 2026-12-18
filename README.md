@@ -2,11 +2,9 @@
 
 <p align="center"><img src="desktop/icons/src/icon.svg" width="200" alt="Egword2EPUB のアイコン（縦書きの本文と脚注）"></p>
 
-**egword Universal 2 で付けた脚注・文末注を、そのまま縦書きの EPUB3 に。**
+**egword の書き出しテキストから、縦書きの EPUB3 を作るアプリです。** egword で編集した原稿を、そのまま EPUB に持っていけます。
 
 **バージョン 0.2.0**：ブラウザ版はすぐに使えます。Mac・Windows・Linux のアプリは、ソースから組み立てるか、GitHub Actions の「build」が作ったもの（署名なし）を使います。変わったことは [CHANGELOG.md](CHANGELOG.md) にあります。
-
-egword の書き出しテキストから、縦書きの EPUB3 を作るアプリです。
 
 [egword Universal 2](https://monokakido.jp/ja/mac)（物書堂）は、macOS 用の日本語ワープロです。さまざまな書式が使え、書いた原稿はそのまま PDF にできます。青空文庫形式（Shift_JIS）のテキストを開くことも、簡易的な青空文庫形式のテキストとして書き出すこともできます。
 

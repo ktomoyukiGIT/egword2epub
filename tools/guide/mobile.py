@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.click('#tabs button[data-tab="palette"]'); time.sleep(0.6)
     pg.screenshot(path=f'{OUT}/m3.png')
     b.close()
-ims=[Image.open(ff'{OUT}/m{i}.png') for i in (3,1,2)]
+ims=[Image.open(f'{OUT}/m{i}.png') for i in (3,1,2)]
 w,h=ims[0].size; g=40
 c=Image.new('RGB',(w*3+g*2,h),(255,255,255))
 for i,im in enumerate(ims): c.paste(im,(i*(w+g),0))

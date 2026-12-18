@@ -166,6 +166,25 @@ export class Preview {
         this.onNavigate();
       });
       doc.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closePopup(); });
+      // 通し読み：いま見えているファイルを、頁の番号に出す
+      if (this.continuous) {
+        let t: number | undefined;
+        this.frame.contentWindow!.addEventListener('scroll', () => {
+          clearTimeout(t);
+          t = window.setTimeout(() => {
+            const w = this.frame.contentWindow!;
+            const cx = w.innerWidth / 2, cy = w.innerHeight / 2;
+            for (const el of Array.from(doc.querySelectorAll<HTMLElement>('.rd-file'))) {
+              const r = el.getBoundingClientRect();
+              if (r.left <= cx && r.right >= cx && r.top <= cy && r.bottom >= cy) {
+                const i = this.pages.indexOf(el.dataset.file!);
+                if (i >= 0 && i !== this.index) { this.index = i; this.onNavigate(); }
+                break;
+              }
+            }
+          }, 120);
+        });
+      }
     };
     this.frame.srcdoc = this.html(f.xhtml);
     this.onNavigate();
@@ -224,7 +243,7 @@ export class Preview {
     pop.setAttribute('role', 'dialog');
     pop.setAttribute('style', 'position:fixed;left:8px;right:8px;bottom:8px;max-height:45vh;overflow:auto;z-index:99;' +
       'writing-mode:horizontal-tb;background:#fffdf6;color:#222;border:1px solid #c9c2b0;border-radius:8px;' +
-      'box-shadow:0 4px 18px rgb(0 0 0/.22);padding:10px 14px 8px;font-size:.92em;line-height:1.7;text-align:start;');
+      'box-shadow:0 4px 18px rgb(0 0 0/.22);padding:10px 14px 8px 2.6em;font-size:.92em;line-height:1.7;text-align:start;');
     const bar = doc.createElement('div');
     bar.setAttribute('style', 'display:flex;gap:8px;justify-content:flex-end;margin-top:6px;font:12px system-ui,sans-serif;');
     const btn = (label: string, f: () => void) => {
