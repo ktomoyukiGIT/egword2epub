@@ -88,6 +88,8 @@ let lastPreviewFile = '';
 let lastPreviewFrac = -1;
 let lastPreviewLine = -1;
 let lastNeedles: string[] = [];
+let lastPreviewHead = -1;
+let lastAt: string[] = [];
 
 function updatePosition() {
   const st = view.state;
@@ -104,11 +106,13 @@ function updatePosition() {
     const target = conv.preview_target(t, line) as [string, number] | null;
     const fn = target?.[0] ?? conv.file_for_page(page) ?? preview.pages[0];
     const frac = target?.[1] ?? 0;
-    if (fn && (fn !== lastPreviewFile || fn !== preview.name || line !== lastPreviewLine)) {
-      const needles = core.line_needles(t, line);
-      lastPreviewFile = fn; lastPreviewFrac = frac; lastPreviewLine = line; lastNeedles = needles;
-      preview.show(fn, '', frac, needles);
-      if (pvWindow) pvChannel.send({ type: 'show', data: { file: fn, frac, needles } });
+    const head = st.selection.main.head;
+    if (fn && (fn !== lastPreviewFile || fn !== preview.name || line !== lastPreviewLine || head !== lastPreviewHead)) {
+      const needles = line !== lastPreviewLine || fn !== lastPreviewFile ? core.line_needles(t, line) : lastNeedles;
+      const at = core.cursor_needles(t, line, head - st.doc.line(line).from);
+      lastPreviewFile = fn; lastPreviewFrac = frac; lastPreviewLine = line; lastPreviewHead = head; lastNeedles = needles; lastAt = at;
+      preview.show(fn, '', frac, needles, at);
+      if (pvWindow) pvChannel.send({ type: 'show', data: { file: fn, frac, needles, at } });
     }
   }
 }
@@ -244,7 +248,7 @@ function sendImagesToWindow() {
 function sendBookToWindow() {
   if (!pvWindow || !built) return;
   if (book) pvChannel.send({ type: 'book', data: book });
-  if (lastPreviewFile) pvChannel.send({ type: 'show', data: { file: lastPreviewFile, frac: Math.max(0, lastPreviewFrac), needles: lastNeedles } });
+  if (lastPreviewFile) pvChannel.send({ type: 'show', data: { file: lastPreviewFile, frac: Math.max(0, lastPreviewFrac), needles: lastNeedles, at: lastAt } });
 }
 
 function setPreviewDetached(on: boolean) {
@@ -302,7 +306,8 @@ function openReader() {
   // カーソルのある所から読み始める
   const line = view.state.doc.lineAt(view.state.selection.main.head).number;
   const target = conv.preview_target(text(), line) as [string, number] | null;
-  if (target) reader.show(target[0], '', target[1], core.line_needles(text(), line));
+  const head = view.state.selection.main.head;
+  if (target) reader.show(target[0], '', target[1], core.line_needles(text(), line), core.cursor_needles(text(), line, head - view.state.doc.line(line).from));
   $('reader-close').focus();
 }
 
@@ -346,7 +351,7 @@ function convert(): boolean {
   problems = rows;
   renderProblems();
   setStatus(problems.length ? `問題 ${problems.length} 件` : '問題は見つかりませんでした');
-  lastPreviewFile = ''; lastPreviewFrac = -1; lastPreviewLine = -1;   // 作り直したら、カーソルの位置へ動かし直す
+  lastPreviewFile = ''; lastPreviewFrac = -1; lastPreviewLine = -1; lastPreviewHead = -1;   // 作り直したら、カーソルの位置へ動かし直す
   book = { files: conv.files(), css: conv.css() };
   preview.setBook(book);
   sendBookToWindow();

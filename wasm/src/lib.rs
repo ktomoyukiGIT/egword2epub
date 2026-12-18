@@ -167,6 +167,10 @@ pub fn outline(text: &str) -> JsValue {
 #[wasm_bindgen]
 pub fn line_needles(text: &str, line: u32) -> Vec<String> { editops::line_needles(text, line as usize) }
 
+/// カーソルのある所の見える文字 [後ろの数文字, 前の数文字]（col は UTF-16）
+#[wasm_bindgen]
+pub fn cursor_needles(text: &str, line: u32, col: u32) -> Vec<String> { editops::cursor_needles(text, line as usize, col as usize) }
+
 /// プレビューで押した文字の、原稿での場所 [行, 列（UTF-16）]。from〜to 行（to は含まない）を探す
 #[wasm_bindgen]
 pub fn source_position(text: &str, from: u32, to: u32, needle: &str) -> Option<Vec<u32>> {

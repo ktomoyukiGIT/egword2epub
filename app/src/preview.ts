@@ -15,6 +15,8 @@ export class Preview {
   private pendingFraction: number | null = null;   // 描き直しのあとに動かす位置（0.0〜1.0）
   /** 原稿のカーソルの行の見える文字（先頭・末尾）。これを含む段落を探して合わせる */
   private needles: string[] = [];
+  /** カーソルの所の見える文字 [後ろ, 前]。段落の中でカーソルの所を探して合わせる */
+  private at: string[] = [];
   /** 最後に合わせた段落（同じ段落で、見えていれば動かさない） */
   private followed: Element | null = null;
   index = 0;
@@ -51,10 +53,11 @@ export class Preview {
     this.render(true);
   }
 
-  show(name: string, anchor = '', fraction?: number, needles: string[] = []) {
+  show(name: string, anchor = '', fraction?: number, needles: string[] = [], at: string[] = []) {
     const i = this.pages.indexOf(name);
     if (i < 0) return;
     this.needles = needles;
+    this.at = at;
     if (this.continuous) {
       this.index = i;
       this.pendingFraction = fraction !== undefined ? fraction : null;
@@ -102,10 +105,21 @@ export class Preview {
     }
     target ??= els[Math.min(els.length - 1, Math.max(0, Math.floor(frac * els.length)))];
     const t = target as HTMLElement;
-    if (t === this.followed && inView(t, this.frame)) return;
+    // 段落の中の、カーソルの所の文字。長い段落でも、そこが見えるように合わせる
+    const spot = caretRect(doc, t, this.at);
+    const changed = t !== this.followed;
+    if (!changed && (spot ? rectInView(spot, this.frame) : inView(t, this.frame))) return;
     this.followed = t;
-    t.scrollIntoView({ block: 'center', inline: 'center' });
-    flash(doc, t);
+    if (spot) {
+      const se = doc.scrollingElement;
+      se?.scrollBy({ left: spot.left + spot.width / 2 - this.frame.clientWidth / 2, top: spot.top + spot.height / 2 - this.frame.clientHeight / 2, behavior: 'instant' as ScrollBehavior });
+    } else {
+      // 段落が窓より大きければ、段落の頭を出す
+      const r = t.getBoundingClientRect();
+      const big = r.width > this.frame.clientWidth || r.height > this.frame.clientHeight;
+      t.scrollIntoView(big ? { block: 'start', inline: 'start' } : { block: 'center', inline: 'center' });
+    }
+    if (changed) flash(doc, t);
   }
 
   step(d: number) {
@@ -337,6 +351,43 @@ function visibleText(e: Element): string {
   };
   walk(e);
   return out.replace(/[\s\u3000]/g, '');
+}
+
+/** 段落の中で、カーソルの所の文字（at = [後ろの数文字, 前の数文字]）の矩形。見つからなければ null */
+function caretRect(doc: Document, e: Element, at: string[]): DOMRect | null {
+  const [after = '', before = ''] = at;
+  if (!after && !before) return null;
+  // 見える文字（ルビの読み・空白を除く）を、文字ごとに元のテキストノードと位置に結びつける
+  const map: [Text, number][] = [];
+  let s = '';
+  const walk = (n: Node) => {
+    if (n.nodeType === 3) {
+      const v = n.nodeValue ?? '';
+      let i = 0;
+      for (const c of v) { if (!/[\s\u3000]/.test(c)) { s += c; for (let k = 0; k < c.length; k++) map.push([n as Text, i]); } i += c.length; }
+      return;
+    }
+    if (n.nodeType !== 1) return;
+    const tag = (n as Element).localName;
+    if (tag === 'rt' || tag === 'rp') return;
+    n.childNodes.forEach(walk);
+  };
+  walk(e);
+  let k = -1;
+  if (before && after) { const j = s.indexOf(before + after); if (j >= 0) k = j + before.length; }
+  if (k < 0 && after) k = s.indexOf(after);
+  if (k < 0 && before) { const j = s.indexOf(before); if (j >= 0) k = Math.min(j + before.length, s.length - 1); }
+  if (k < 0 || !map.length) return null;
+  const [node, off] = map[Math.min(k, map.length - 1)];
+  const r = doc.createRange();
+  r.setStart(node, off);
+  r.setEnd(node, Math.min(off + 1, node.length));
+  const rect = r.getBoundingClientRect();
+  return rect.width || rect.height ? rect : null;
+}
+
+function rectInView(r: DOMRect, frame: HTMLIFrameElement): boolean {
+  return r.right > 0 && r.left < frame.clientWidth && r.bottom > 0 && r.top < frame.clientHeight;
 }
 
 /** 段落が iframe の見えている所にあるか */

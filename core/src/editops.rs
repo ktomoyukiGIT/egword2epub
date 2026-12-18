@@ -341,6 +341,17 @@ pub fn line_needles(text: &str, line: usize) -> Vec<String> {
     Vec::new()
 }
 
+/// カーソルのある所の見える文字：[カーソルの後ろの数文字, 前の数文字]。col は行の中の位置（UTF-16）。
+/// プレビューの段落の中で、カーソルの所を探すのに使う
+pub fn cursor_needles(text: &str, line: usize, col: usize) -> Vec<String> {
+    let Some(l) = text.split('\n').nth(line.saturating_sub(1)) else { return Vec::new() };
+    let v = visible_chars(l);
+    let k = v.iter().position(|x| x.1 >= col).unwrap_or(v.len());
+    let after: String = v[k..(k + 6).min(v.len())].iter().map(|x| x.0).collect();
+    let before: String = v[k.saturating_sub(6)..k].iter().map(|x| x.0).collect();
+    vec![after, before]
+}
+
 /// プレビューで押した文字（needle：押した所から後ろの数文字）が、原稿のどこにあるか。
 /// from〜to 行（1 から、to は含まない）の中を探し、(行, 列（UTF-16）) を返す。
 /// 見つからなければ、needle を短くしてもう一度探す
@@ -378,6 +389,15 @@ mod outline_tests {
         // 中身のない行は前の行
         assert_eq!(line_needles(t, 4), line_needles(t, 3));
         assert_eq!(line_needles(t, 2), vec!["朝の庭"]);
+    }
+
+    #[test]
+    fn cursor_needles_around_the_cursor() {
+        let t = "　紫陽花《あじさい》が咲いた。雨上がりの庭。";
+        // 「が」の前（UTF-16 で 10。全角空白・紫陽花・《あじさい》の後ろ）
+        assert_eq!(cursor_needles(t, 1, 10), vec!["が咲いた。雨", "紫陽花"]);
+        assert_eq!(cursor_needles(t, 1, 0), vec!["紫陽花が咲い", ""]);
+        assert_eq!(cursor_needles(t, 1, 99), vec!["", "上がりの庭。"]);
     }
 
     #[test]
