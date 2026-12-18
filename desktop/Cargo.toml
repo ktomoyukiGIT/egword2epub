@@ -1,6 +1,6 @@
 [package]
 name = "egword2epub-desktop"
-version = "0.3.3"
+version = "0.4.0"
 edition = "2021"
 license = "MIT"
 description = "egword2EPUB のデスクトップ版（Mac・Windows・Linux）"
@@ -18,3 +18,5 @@ tauri-plugin-dialog = "2"
 tauri-plugin-window-state = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+fontdb = "0.24"
+tauri-plugin-single-instance = "2"

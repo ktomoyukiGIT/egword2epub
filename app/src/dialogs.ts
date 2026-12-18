@@ -1,21 +1,45 @@
 // 尋ねる窓（window.prompt はデスクトップ版で使えないことがあるので、自前の <dialog> で）
 import { el } from './dom';
 
-interface Field { label: string; value?: string; placeholder?: string; multiline?: boolean; hint?: string }
+interface Field { label: string; value?: string; placeholder?: string; multiline?: boolean; hint?: string; check?: boolean; tabs?: boolean }
+
+/** 窓に入れた値から、入る注記（と誤り）を作る。窓の下にその場で出す（SoraEPUB と同じ） */
+export type Preview = (values: string[]) => { text: string; error?: string; table?: { header: boolean; rows: string[][] } };
 
 /** いくつかの欄を尋ねる。キャンセルなら null */
-export function ask(title: string, fields: Field[], okLabel = 'OK'): Promise<string[] | null> {
+export function ask(title: string, fields: Field[], okLabel = 'OK', preview?: Preview): Promise<string[] | null> {
   return new Promise((resolve) => {
     const d = el('dialog', { class: 'dlg' });
     const form = el('form', { method: 'dialog' });
     form.appendChild(el('h2', {}, title));
     const inputs: (HTMLInputElement | HTMLTextAreaElement)[] = [];
+    const value = (i: HTMLInputElement | HTMLTextAreaElement) => (i instanceof HTMLInputElement && i.type === 'checkbox' ? (i.checked ? '1' : '') : i.value);
     for (const f of fields) {
+      if (f.check) {
+        const lab = el('label', { class: 'field check' });
+        const cb = el('input', { type: 'checkbox' });
+        cb.checked = !!f.value;
+        lab.append(cb, el('span', {}, f.label));
+        inputs.push(cb);
+        form.appendChild(lab);
+        continue;
+      }
       const lab = el('label', { class: 'field' });
       lab.appendChild(el('span', {}, f.label));
-      const inp = f.multiline ? el('textarea', { rows: '4' }) : el('input', { type: 'text' });
+      const inp = f.multiline ? el('textarea', { rows: '6' }) : el('input', { type: 'text' });
       inp.value = f.value ?? '';
       if (f.placeholder) inp.placeholder = f.placeholder;
+      if (f.tabs) {
+        // 表の列を区切るので、Tab キーでタブを入れる（Esc のあとの Tab では次の欄へ）
+        inp.addEventListener('keydown', (e) => {
+          const ke = e as KeyboardEvent;
+          if (ke.key !== 'Tab' || ke.shiftKey || ke.isComposing) return;
+          ke.preventDefault();
+          const t = inp as HTMLTextAreaElement;
+          t.setRangeText('\t', t.selectionStart, t.selectionEnd, 'end');
+          t.dispatchEvent(new Event('input'));
+        });
+      }
       lab.appendChild(inp);
       if (f.hint) lab.appendChild(el('small', {}, f.hint));
       inputs.push(inp);
@@ -24,6 +48,29 @@ export function ask(title: string, fields: Field[], okLabel = 'OK'): Promise<str
     const row = el('div', { class: 'buttons' });
     const cancel = el('button', { type: 'button', value: 'cancel' }, 'キャンセル');
     const ok = el('button', { type: 'submit', value: 'ok', class: 'primary' }, okLabel);
+    if (preview) {
+      const box = el('div', { class: 'dlg-preview' });
+      const code = el('code');
+      const err = el('small', { class: 'err', role: 'alert' });
+      const tbl = el('table', { class: 'dlg-table' });
+      box.append(el('small', {}, '入る注記'), code, tbl, err);
+      form.appendChild(box);
+      const refresh = () => {
+        let r: ReturnType<Preview>;
+        try { r = preview(inputs.map(value)); } catch (e) { r = { text: '', error: String(e) }; }
+        code.textContent = r.text;
+        tbl.replaceChildren(...(r.table?.rows ?? []).map((row, i) => {
+          const tr = el('tr');
+          for (const c of row) tr.appendChild(el(r.table!.header && i === 0 ? 'th' : 'td', {}, c));
+          return tr;
+        }));
+        tbl.hidden = !r.table?.rows.length;
+        err.textContent = r.error ?? '';
+        ok.disabled = !!r.error;
+      };
+      for (const i of inputs) { i.addEventListener('input', refresh); i.addEventListener('change', refresh); }
+      queueMicrotask(refresh);
+    }
     row.append(cancel, ok);
     form.appendChild(row);
     d.appendChild(form);
@@ -45,7 +92,7 @@ export function ask(title: string, fields: Field[], okLabel = 'OK'): Promise<str
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       if (composing || Date.now() - compositionEnded < 120) return;
-      finish(inputs.map((i) => i.value));
+      finish(inputs.map(value));
     });
     d.addEventListener('cancel', (e) => { e.preventDefault(); finish(null); });
     d.showModal();
@@ -54,8 +101,8 @@ export function ask(title: string, fields: Field[], okLabel = 'OK'): Promise<str
   });
 }
 
-export async function askText(title: string, label: string, value = '', hint = ''): Promise<string | null> {
-  const r = await ask(title, [{ label, value, hint }]);
+export async function askText(title: string, label: string, value = '', hint = '', preview?: (v: string) => { text: string; error?: string }, multiline = false): Promise<string | null> {
+  const r = await ask(title, [{ label, value, hint, multiline }], 'OK', preview ? (v) => preview(v[0]) : undefined);
   return r ? r[0] : null;
 }
 
@@ -66,9 +113,13 @@ export function readNumber(s: string): number {
 }
 
 /** 数を尋ねる（全角の数字でもよい） */
-export async function askNumber(title: string, label: string, value: number, min = 1): Promise<number | null> {
+export async function askNumber(title: string, label: string, value: number, min = 1, preview?: (n: number) => string): Promise<number | null> {
   while (true) {
-    const s = await askText(title, label, String(value));
+    const s = await askText(title, label, String(value), '', preview ? (v) => {
+      const n = readNumber(v);
+      if (isNaN(n) || n < min || n > 40) return { text: '', error: `${min} から 40 までの数を入れてください` };
+      return { text: preview(n) };
+    } : undefined);
     if (s === null) return null;
     const n = readNumber(s);
     if (!isNaN(n) && n >= min && n <= 40) return n;
@@ -77,13 +128,17 @@ export async function askNumber(title: string, label: string, value: number, min
 }
 
 /** 範囲の字下げの数を、一つの窓で尋ねる。[一行目, 折り返し（空なら null）] */
-export async function askIndentBlock(): Promise<[number, number | null] | null> {
+export async function askIndentBlock(preview?: (first: number, rest: number | null) => string): Promise<[number, number | null] | null> {
   let first = '２', rest = '';
   while (true) {
     const r = await ask('範囲の字下げ', [
       { label: '何字下げますか？', value: first },
       { label: '折り返した行は何字下げますか？', value: rest, placeholder: '空なら書かない（上と同じ）', hint: '例：一行目は２字、折り返しは３字なら「２」と「３」。入れた数は、上と同じでもそのまま書きます。一行目を天付きにするなら上を「０」' },
-    ]);
+    ], 'OK', preview ? ([a, b]) => {
+      const n = readNumber(a); const e = b.trim() === ''; const m = e ? n : readNumber(b);
+      if (isNaN(n) || isNaN(m) || n < 0 || m < 0 || n > 40 || m > 40 || n + m === 0) return { text: '', error: '0 から 40 までの数を入れてください' };
+      return { text: preview(n, e ? null : m) };
+    } : undefined);
     if (!r) return null;
     [first, rest] = r;
     const n = readNumber(first);

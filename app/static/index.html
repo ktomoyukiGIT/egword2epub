@@ -17,6 +17,11 @@
     <button id="btn-save" title="保存（⌘S / Ctrl+S）">保存</button>
   </div>
   <div id="doc-name" class="docname"></div>
+  <div class="group seg" id="view-switch" role="group" aria-label="表示の切り替え">
+    <button data-view="split" title="原稿とプレビューを並べる">両方</button>
+    <button data-view="editor" title="原稿だけを広く">原稿</button>
+    <button data-view="preview" title="プレビューだけを広く">プレビュー</button>
+  </div>
   <div class="group right">
     <button id="btn-find" title="探す・置き換え（⌘F / Ctrl+F。正規表現も使える）">探す</button>
     <button id="btn-check" title="変換して、問題を一覧にする（⌘K / Ctrl+K）">調べる</button>
@@ -25,7 +30,7 @@
 </header>
 
 <div id="settings">
-  <span class="setting"><span class="key">画像</span><span id="img-label" class="val"></span><button id="img-pick" class="small">選ぶ…</button></span>
+  <span class="setting"><span class="key">画像</span><span id="img-label" class="val"></span><button id="img-pick" class="small">選ぶ…</button><button id="img-reload" class="small icon" title="画像フォルダを読み直す（画像を足したり直したりしたとき）" aria-label="画像フォルダを読み直す" hidden>↻</button></span>
   <span class="setting"><span class="key">設定</span><span id="cfg-label" class="val"></span><button id="cfg-pick" class="small">選ぶ…</button><button id="cfg-edit" class="small">新規…</button><button id="cfg-clear" class="small icon" title="設定ファイルを使わない" hidden>×</button></span>
 </div>
 
@@ -49,7 +54,7 @@
       <button id="trail-close" class="small icon" title="帯を閉じる">×</button>
     </div>
     <div id="editor"></div>
-    <div id="statusbar"><span id="pos"></span><span><a id="help-link" href="https://ktomoyukigit.github.io/egword2epub/manuals/" target="_blank" rel="noopener" title="操作マニュアル・注記のリファレンス（ウェブ）">使い方</a>　<span id="version"></span></span></div>
+    <div id="statusbar"><span id="pos"></span><span><span id="draft-state" aria-live="polite"></span>　<a id="help-link" href="https://ktomoyukigit.github.io/egword2epub/manuals/" target="_blank" rel="noopener" title="操作マニュアル・注記のリファレンス（ウェブ）">使い方</a>　<span id="version"></span></span></div>
   </section>
 
   <section id="preview-pane">
@@ -64,10 +69,17 @@
       <button id="pv-reader" class="small" title="本全体を続けて読む（⇧⌘R / Ctrl+Shift+R）">通し読み</button>
     </div>
     <iframe id="preview" title="縦書きのプレビュー"></iframe>
+    <div class="pv-foot">
+      <label class="check" title="カーソルを動かすと、プレビューもその場所へ動く"><input type="checkbox" id="pv-track">カーソルに追随</label>
+      <span class="spacer"></span>
+      <button id="pv-zoom-out" class="small icon" title="プレビューを小さく" aria-label="プレビューを小さく">−</button>
+      <button id="pv-zoom-reset" class="small" title="プレビューの倍率を 100% に">100%</button>
+      <button id="pv-zoom-in" class="small icon" title="プレビューを大きく" aria-label="プレビューを大きく">＋</button>
+    </div>
   </section>
 
   <section id="problems-pane">
-    <div class="pb-head"><span id="status-msg"></span><span class="spacer"></span><label class="check" title="括弧の対・句読点の重なり・全角と半角の混ざった語なども一覧に出す"><input type="checkbox" id="pb-proof">校正の指摘も出す</label><span id="problems-count"></span></div>
+    <div class="pb-head"><span id="status-msg" role="status" aria-live="polite"></span><span class="spacer"></span><label class="check" title="括弧の対・句読点の重なり・全角と半角の混ざった語なども一覧に出す"><input type="checkbox" id="pb-proof">校正の指摘も出す</label><span id="problems-count" aria-live="polite"></span></div>
     <div class="pb-scroll">
       <table id="problems"><thead><tr><th>行</th><th>内容</th></tr></thead><tbody id="problems-body"></tbody></table>
     </div>

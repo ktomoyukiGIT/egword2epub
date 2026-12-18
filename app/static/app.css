@@ -271,3 +271,39 @@ body.pvwin .note { font-size: 11.5px; }
   #pv-window, .rd-head .note { display: none; }
   body.pv-detached #panes { grid-template-columns: 1fr; }
 }
+
+/* ドラッグ：落とす場所の線と、ファイルを持ってきたときの枠 */
+#editor .cm-dropCursor { border-left: 2px solid var(--accent); margin-left: -1px; }
+body.file-drag iframe { pointer-events: none; }
+body.file-drag::after { content: 'ここに落とすと開きます（テキスト・画像・画像のフォルダ・設定ファイル）'; position: fixed; inset: 8px;
+  border: 3px dashed var(--accent); border-radius: 10px; background: color-mix(in srgb, var(--bg) 70%, transparent);
+  display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--accent); pointer-events: none; z-index: 1000; }
+.cm-search .cm-search-count { margin: 0 8px; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+#draft-state { cursor: pointer; }
+#draft-state:empty { display: none; }
+.dlg-preview { margin: 10px 0 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); display: grid; gap: 4px; }
+.dlg-preview code { white-space: pre-wrap; word-break: break-all; font-size: 13px; color: var(--annot, var(--accent)); min-height: 1.4em; }
+.dlg-preview .err { color: #c0392b; }
+.dlg-preview .err:empty { display: none; }
+dialog.dlg .field.check { display: flex; align-items: center; gap: 6px; }
+dialog.dlg .field.check span { color: inherit; }
+.dlg-table { border-collapse: collapse; margin: .3em 0; font-size: .85em; max-width: 100%; }
+.dlg-table td, .dlg-table th { border: 1px solid var(--line, #bbb); padding: .1em .4em; }
+
+/* 表示の切り替え（両方・原稿だけ・プレビューだけ） */
+.seg { display: inline-flex; gap: 0; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 6px 6px 0; }
+.seg button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (min-width: 821px) {
+  body[data-view="editor"] #panes { grid-template-columns: 200px minmax(320px, 1fr) 0; }
+  body[data-view="editor"] #preview-pane { display: none; }
+  body[data-view="preview"]:not(.pv-detached) #panes { grid-template-columns: 200px 0 minmax(320px, 1fr); }
+  body[data-view="preview"]:not(.pv-detached) #edit-pane { display: none; }
+}
+@media (max-width: 820px) { #view-switch { display: none; } }
+/* プレビューの下の帯（追随・倍率） */
+.pv-foot { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: 12px; }
+.pv-foot .spacer { flex: 1; }
+#pv-zoom-reset { min-width: 4.5em; font-variant-numeric: tabular-nums; }

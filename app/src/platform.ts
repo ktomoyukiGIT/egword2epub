@@ -11,6 +11,7 @@ export interface ImageSet {
   label: string;                       // 表示用の名前（フォルダ名など）
   path?: string;                       // デスクトップ版：フォルダの場所
   files: Map<string, Uint8Array>;      // 画像の名前 → 中身
+  dir?: any;                           // ブラウザ版：選んだフォルダ（読み直すため）
 }
 
 export interface ConfigFile {
@@ -33,6 +34,8 @@ export interface Platform {
   pickImages(near?: TextFile | null): Promise<ImageSet | null>;
   imagesNear?(f: TextFile): Promise<ImageSet | null>;     // テキストと同じフォルダの画像（デスクトップ版）
   imagesAt?(path: string): Promise<ImageSet | null>;
+  /** 画像フォルダを読み直す（読み直せなければ null） */
+  reloadImages(set: ImageSet): Promise<ImageSet | null>;
   pickConfig(near?: TextFile | null): Promise<ConfigFile | null>;
   configAt?(path: string): Promise<ConfigFile | null>;
   reloadConfig(c: ConfigFile): Promise<ConfigFile>;
@@ -43,6 +46,8 @@ export interface Platform {
   pickCss(c: ConfigFile): Promise<{ name: string; config: ConfigFile } | null>;
   saveEpub(name: string, bytes: Uint8Array, near?: TextFile | null): Promise<string | null>;
   openExternal(url: string): void;
+  /** 入っている書体の名前（分からなければ空） */
+  listFonts(): Promise<string[]>;
 }
 
 const IMAGE_EXT = /\.(jpe?g|png|gif|webp|svg)$/i;
@@ -123,6 +128,7 @@ class DesktopPlatform implements Platform {
     return { label: basename(dir) || dir, path: dir, files };
   }
   async imagesNear(f: TextFile) { return f.path ? this.imagesAt(dirname(f.path)) : null; }
+  async reloadImages(set: ImageSet) { return set.path ? this.imagesAt(set.path) : null; }
   async pickImages() {
     const dir: string | null = await tauriInvoke('pick_folder', {});
     return dir ? this.imagesAt(dir) : null;
@@ -172,6 +178,7 @@ class DesktopPlatform implements Platform {
     return path;
   }
   openExternal(url: string) { tauriInvoke('open_external', { url }); }
+  async listFonts() { try { return await tauriInvoke('list_fonts') as string[]; } catch { return []; } }
 }
 
 // ================================================================ ブラウザ版
@@ -252,18 +259,21 @@ class BrowserPlatform implements Platform {
     return { name, bytes };
   }
 
+  private async readDir(dir: any): Promise<ImageSet> {
+    const files = new Map<string, Uint8Array>();
+    for await (const [name, h] of dir.entries()) {
+      if (h.kind === 'file' && IMAGE_EXT.test(name)) files.set(name, new Uint8Array(await (await h.getFile()).arrayBuffer()));
+    }
+    return { label: dir.name, files, dir };
+  }
+  async reloadImages(set: ImageSet) {
+    if (!set.dir) return null;
+    try { return await this.readDir(set.dir); } catch { return null; }
+  }
   async pickImages() {
     const files = new Map<string, Uint8Array>();
     if (hasDirPicker) {
-      try {
-        const dir = await (window as any).showDirectoryPicker();
-        for await (const [name, h] of dir.entries()) {
-          if (h.kind === 'file' && IMAGE_EXT.test(name)) {
-            files.set(name, new Uint8Array(await (await h.getFile()).arrayBuffer()));
-          }
-        }
-        return { label: dir.name, files };
-      } catch { return null; }
+      try { return await this.readDir(await (window as any).showDirectoryPicker()); } catch { return null; }
     }
     // スマホなど：画像をまとめて選ぶ
     const picked = await pickWithInput('image/*', true);
@@ -319,6 +329,12 @@ class BrowserPlatform implements Platform {
   }
 
   openExternal(url: string) { window.open(url, '_blank', 'noopener'); }
+  // Chrome などでは、許可を得て入っている書体を読める（ほかのブラウザでは空）
+  async listFonts() {
+    const q = (window as any).queryLocalFonts;
+    if (typeof q !== 'function') return [];
+    try { return Array.from(new Set(((await q()) as { family: string }[]).map((f) => f.family))).sort(); } catch { return []; }
+  }
 }
 
 export const platform: Platform = (window as any).__TAURI__ ? new DesktopPlatform() : new BrowserPlatform();

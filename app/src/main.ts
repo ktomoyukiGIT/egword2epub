@@ -6,9 +6,10 @@ import init, * as core from '../pkg/egword_wasm.js';
 import { ask, askIndentBlock, askNumber, askText, choose, chooseImage, message } from './dialogs';
 import { Appearance, applyAppearance, loadAppearance, openAppearance } from './appearance';
 import { channel } from './channel';
-import { Command, keyIndex, keyName, menuSpec } from './commands';
+import { Command, keyIndex, keyLabel, keyName, menuSpec } from './commands';
 import { MenuEntry, showContextMenu } from './contextmenu';
 import { openConfigEditor } from './configform';
+import { DroppedFile, installFileDrop } from './drop';
 import { createEditor, fontSize, fontTheme, resetDoc, setPageStarts } from './editor';
 import { Action, PALETTE } from './palette';
 import { ConfigFile, ImageSet, TextFile, basename, dirname, platform } from './platform';
@@ -34,6 +35,7 @@ let encodingLabel = 'UTF-8';
 let bom = false;
 let crlf = false;
 let dirty = false;
+let editRev = 0;                // 書き換えるたびに増やす。保存のあいだの書き換えを見落とさないため
 let images: ImageSet | null = null;
 let config: ConfigFile | null = null;
 let pageStarts: number[] = [1];
@@ -48,6 +50,11 @@ let posTimer: number | undefined;
 let pageTimer: number | undefined;
 let draftTimer: number | undefined;
 let appearance: Appearance = loadAppearance(store.get('appearance'));
+/** カーソルにプレビューを追随させるか */
+let follow = store.get('follow') !== 'off';
+/** 表示：両方・原稿だけ・プレビューだけ */
+type ViewMode = 'split' | 'editor' | 'preview';
+let viewMode: ViewMode = (['split', 'editor', 'preview'] as const).find((v) => v === store.get('viewMode')) ?? 'split';
 let showOutline = store.get('sidebar') === 'outline';
 let trail = -1;                 // 問題の帯で、いま見ている問題（なければ -1）
 let followLockUntil = 0;        // プレビューを押して原稿へ移った直後は、プレビューを動かし直さない
@@ -78,6 +85,7 @@ function setDirty(d: boolean) {
 function updateSettingsBar() {
   $('img-label').textContent = images ? `${images.label}（${images.files.size}）` : '（未選択）';
   $('img-label').title = images?.path ?? images?.label ?? '';
+  $('img-reload').hidden = !images || !(images.path || images.dir);
   $('cfg-label').textContent = config ? config.name + (config.cssName ? `＋${config.cssName}${config.css ? '' : '（CSS が見つからない）'}` : '') : '（設定なし）';
   $('cfg-label').title = config?.path ?? config?.name ?? '';
   $('cfg-edit').textContent = config ? '編集…' : '新規…';
@@ -99,7 +107,7 @@ function updatePosition() {
   $('pos').textContent = `${line} 行　${page + 1}／${pageStarts.length} 頁　${encodingLabel}・${crlf ? 'CRLF' : 'LF'}`;
   highlightOutline(line);
   // 原稿を書き換えて、まだ変換し直していないときは、変換のあとで合わせる（古い頁に合わせない）
-  if (built && Date.now() > followLockUntil && (inputsUnchanged() || !autoPreview)) {
+  if (follow && built && Date.now() > followLockUntil && (inputsUnchanged() || !autoPreview)) {
     // カーソルの行から出すファイルと、その頁の中での位置、その行の見える文字をとる。
     // 行が変わったときだけ動かす（同じ段落で見えていれば、プレビューの側でも動かさない）
     const t = text();
@@ -417,6 +425,47 @@ async function exportEpub() {
 
 // ================================================================ ファイル
 
+const TEXT_EXT = /\.(txt|text|aozora)$/i;
+const IMG_EXT = /\.(jpe?g|png|gif|webp|svg)$/i;
+
+/** 窓に落としたファイルを開く：テキストは原稿として、画像（フォルダ）は画像に加え、.toml は設定として（.css もいっしょに） */
+async function openDropped(files: DroppedFile[], folder: string | null) {
+  const texts = files.filter((f) => TEXT_EXT.test(f.name));
+  const imgs = files.filter((f) => IMG_EXT.test(f.name));
+  const toml = files.find((f) => /\.toml$/i.test(f.name));
+  const css = files.find((f) => /\.css$/i.test(f.name));
+  if (!texts.length && !imgs.length && !toml) {
+    await message('開けないファイルです', 'テキスト（.txt）、画像（JPEG・PNG・GIF・WebP・SVG）か画像のフォルダ、設定ファイル（.toml）を落としてください。');
+    return;
+  }
+  if (texts.length) {
+    if (texts.length > 1) { await message('テキストは一つずつ落としてください', texts.map((t) => t.name).join('\n')); return; }
+    if (!(await confirmDiscard())) return;
+    await loadText({ name: texts[0].name, bytes: texts[0].bytes });
+    if (platform.kind === 'desktop') setStatus(`開きました：${texts[0].name}（落としたテキストは、保存するときに場所を選びます）`);
+  }
+  if (imgs.length) {
+    // いまの画像に加える（同じ名前なら、落としたほうにする）
+    const merged = new Map(images?.files ?? []);
+    for (const f of imgs) merged.set(f.name, f.bytes);
+    const label = folder ?? (images ? (images.label.endsWith("落とした画像") ? images.label : `${images.label}＋落とした画像`) : "落とした画像");
+    setImages({ label, files: merged });
+  }
+  if (toml) {
+    const text = new TextDecoder().decode(toml.bytes);
+    const m = /^\s*css\s*=\s*["']([^"']+)["']/m.exec(text);
+    const c: ConfigFile = { name: toml.name, text };
+    if (m) { c.cssName = m[1]; if (css && css.name === m[1].split(/[\\/]/).pop()) c.css = new TextDecoder().decode(css.bytes); }
+    config = c;
+    updateSettingsBar();
+    if (c.cssName && !c.css) await message('CSS が見つかりません', `設定の css にある「${c.cssName}」も、いっしょに落としてください。`);
+  }
+  if (!texts.length) {
+    convert();
+    setStatus([imgs.length ? `画像 ${imgs.length} 点を加えました` : '', toml ? `設定 ${toml.name} を使います` : ''].filter(Boolean).join('、'));
+  }
+}
+
 function remember() {
   if (!doc?.path) return;
   store.set('doc:' + doc.path, JSON.stringify({ images: images?.path ?? null, config: config?.path ?? null }));
@@ -428,7 +477,7 @@ async function confirmDiscard(): Promise<boolean> {
   const i = await message(`「${doc?.name ?? '新しいテキスト'}」の変更を保存しますか？`, '保存しないと、変更は失われます。',
                           ['保存しない', 'キャンセル', '保存']);
   if (i === 2) return save();
-  if (i === 0) store.set('draft', null);   // 保存しないと決めた変更は、書きかけとしても残さない
+  if (i === 0) clearDraft();   // 保存しないと決めた変更は、書きかけとしても残さない
   return i === 0;
 }
 
@@ -438,6 +487,8 @@ async function loadText(f: TextFile) {
   crlf = d.text.includes('\r\n');
   const previousDir = doc?.path ? dirname(doc.path) : null;
   doc = f;
+  addRecent(f.path);
+  $('draft-state').textContent = '';
   encoding = d.encoding; encodingLabel = d.label; bom = d.bom;
   resetDoc(view, d.text.replace(/\r\n?/g, '\n'), fontPx);
   setDirty(false);
@@ -495,16 +546,18 @@ async function save(as = false): Promise<boolean> {
     encoding = 'utf-8'; encodingLabel = 'UTF-8'; bom = false;
     bytes = encodeCurrent()!;
   }
+  const rev = editRev;   // 書き出す中身の版。保存の窓や書き込みのあいだに書き換えたら、変更ありのままにする
   const f = !as && doc && platform.canSaveInPlace(doc)
     ? await platform.saveText(doc, bytes)
     : await platform.saveTextAs(doc?.name ?? 'book.txt', bytes);
   if (!f) return false;
   doc = f;
-  setDirty(false);
+  setDirty(editRev !== rev);
   updateTitle();
   remember();
-  store.set('draft', null);
-  setStatus(`保存しました：${f.name}`);
+  addRecent(f.path);
+  if (!dirty) clearDraft();
+  setStatus(dirty ? `保存しました：${f.name}（保存のあいだに書き換えた分は、まだ保存していません）` : `保存しました：${f.name}`);
   return true;
 }
 
@@ -533,6 +586,46 @@ async function pickImages() {
   setImages(set);
   remember();
   convert();
+}
+
+async function reloadImages() {
+  if (!images) { await pickImages(); return; }
+  const before = images.files.size;
+  const set = await platform.reloadImages(images);
+  if (!set) { setStatus('この画像は読み直せません。もう一度「選ぶ…」から選んでください', true); return; }
+  setImages(set);
+  convert();
+  setStatus(`画像フォルダを読み直しました（${before} → ${set.files.size} 点）`);
+}
+
+/** 最近使ったファイル（デスクトップ版。新しい順に 10 まで） */
+function recentFiles(): string[] {
+  try { const v = JSON.parse(store.get('recent') || '[]'); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; }
+}
+function addRecent(path?: string) {
+  if (!path) return;
+  store.set('recent', JSON.stringify([path, ...recentFiles().filter((p) => p !== path)].slice(0, 10)));
+  installMenu();
+}
+async function openPath(path: string) {
+  if (!platform.openTextAt) return;
+  if (doc?.path === path) { view.focus(); return; }
+  if (!(await confirmDiscard())) return;
+  const f = await platform.openTextAt(path).catch(() => null);
+  if (!f) {
+    store.set('recent', JSON.stringify(recentFiles().filter((p) => p !== path)));
+    installMenu();
+    await message('開けませんでした', `ファイルが見つかりません。\n${path}`);
+    return;
+  }
+  await loadText(f);
+}
+async function openRecent() {
+  const list = recentFiles();
+  if (!list.length) { await message('最近使ったファイル', 'まだありません。'); return; }
+  const label = (p: string) => `${basename(p)}　（${dirname(p)}）`;
+  const pick = await choose('最近使ったファイル', list.map(label));
+  if (pick) await openPath(list[list.map(label).indexOf(pick)]);
 }
 
 async function pickConfig() {
@@ -659,34 +752,37 @@ async function perform(a: Action) {
     case 'decorate': {
       if (selected.includes('\n')) { await message('一行の中で選んでください', '文字の飾りは、行をまたいで付けられません。'); return; }
       const [t, cur] = core.decorate(a.name, selected) as [string, number];
+      // ルビの親文字を選んだときは、注記をルビの後ろに置く（猫《ねこ》［＃「猫」に傍点］）
+      const ruby = selected && t.startsWith(selected) ? /^《[^《》\n]*》/.exec(st.doc.sliceString(sel.to, Math.min(st.doc.length, sel.to + 200))) : null;
+      if (ruby) { const at = sel.to + ruby[0].length; replace(at, at, t.slice(selected.length)); break; }
       replace(sel.from, sel.to, t, cur);
       break;
     }
     case 'block': wrapBlock(a.open, a.close); break;
     case 'indentBlock': {
-      const v = await askIndentBlock(); if (!v) return;
+      const v = await askIndentBlock((n, m) => { const [o, c] = core.indent_block(n, m ?? undefined) as [string, string]; return `${o}\n（選んだ行）\n${c}`; }); if (!v) return;
       const [open, close] = core.indent_block(v[0], v[1] ?? undefined) as [string, string];
       wrapBlock(open, close);
       break;
     }
     case 'indent': {
-      const n = await askNumber('字下げ', '何字下げますか？', 2); if (n === null) return;
+      const n = await askNumber('字下げ', '何字下げますか？', 2, 1, (k) => `［＃${core.fullwidth(k)}字下げ］（選んだ行の頭に）`); if (n === null) return;
       addPrefix(`［＃${core.fullwidth(n)}字下げ］`);
       break;
     }
     case 'raise': {
-      const n = await askNumber('地から字上げ', '地から何字上げますか？', 2); if (n === null) return;
+      const n = await askNumber('地から字上げ', '地から何字上げますか？', 2, 1, (k) => `［＃地から${core.fullwidth(k)}字上げ］（選んだ行の頭に）`); if (n === null) return;
       addPrefix(`［＃地から${core.fullwidth(n)}字上げ］`);
       break;
     }
     case 'here': replace(sel.from, sel.from, a.s); break;
     case 'raiseHere': {
-      const n = await askNumber('ここから後ろを字上げ', '地から何字上げますか？', 2); if (n === null) return;
+      const n = await askNumber('ここから後ろを字上げ', '地から何字上げますか？', 2, 1, (k) => `［＃地から${core.fullwidth(k)}字上げ］`); if (n === null) return;
       replace(sel.from, sel.from, `［＃地から${core.fullwidth(n)}字上げ］`);
       break;
     }
     case 'raiseBlock': {
-      const n = await askNumber('範囲の字上げ', '地から何字上げますか？', 2); if (n === null) return;
+      const n = await askNumber('範囲の字上げ', '地から何字上げますか？', 2, 1, (k) => `［＃ここから地から${core.fullwidth(k)}字上げ］\n（選んだ行）\n［＃ここで字上げ終わり］`); if (n === null) return;
       wrapBlock(`［＃ここから地から${core.fullwidth(n)}字上げ］`, '［＃ここで字上げ終わり］');
       break;
     }
@@ -699,11 +795,11 @@ async function perform(a: Action) {
       else if (/[《》｜]/.test(base)) { await message('ルビを付けられません', '《》や｜を含む文字には、ルビを付けられません。ルビの付いた語なら、その語だけ（よみまで）を選んでください。'); return; }
       let reading: string | null;
       if (!base) {
-        const r = await ask('ルビ', [{ label: '親文字' }, { label: 'よみ' }]);
+        const r = await ask('ルビ', [{ label: '親文字' }, { label: 'よみ' }], 'OK', ([b0, y]) => (b0 && y ? { text: core.ruby(b0, y, '') } : { text: '' }));
         if (!r || !r[0] || !r[1]) return;
         [base, reading] = r;
       } else {
-        reading = await askText('ルビ', `「${base}」のよみ`);
+        reading = await askText('ルビ', `「${base}」のよみ`, '', '', (y) => ({ text: y ? core.ruby(base, y, '') : '' }));
         if (!reading) return;
       }
       const before = Array.from(st.doc.sliceString(Math.max(0, sel.from - 2), sel.from));
@@ -716,7 +812,11 @@ async function perform(a: Action) {
       replace(sel.from, sel.to, `《《${selected}》》`, 2 + selected.length); break;
     case 'gaiji': {
       const r = await ask('外字', [{ label: '字の説明', placeholder: '木＋世' },
-                                  { label: 'Unicode の符号位置', placeholder: 'U+6318', hint: '分からなければ空のまま' }]);
+                                  { label: 'Unicode の符号位置', placeholder: 'U+6318', hint: '分からなければ空のまま' }], 'OK',
+                                  ([d0, u]) => {
+                                    if (u.trim() && !/^U\+[0-9A-Fa-f]{4,6}$/.test(u.trim())) return { text: '', error: 'U+ と 16 進の 4〜6 桁で書いてください（例：U+6318）' };
+                                    return { text: d0 ? core.gaiji(d0, u) : '' };
+                                  });
       if (!r || !r[0]) return;
       replace(sel.from, sel.to, core.gaiji(r[0], r[1]));
       break;
@@ -725,24 +825,49 @@ async function perform(a: Action) {
       if (!selected || selected.includes('\n') || /[《》｜［］]/.test(selected)) {
         await message('文字を選んでください', `${a.kind}を付ける文字を、一行の中で選んでください。`); return;
       }
-      const y = await askText(a.left ? '左にルビ' : '注記', `「${selected}」に付ける${a.kind}`, a.kind === '注記' ? 'ママ' : '');
+      const y = await askText(a.left ? '左にルビ' : '注記', `「${selected}」に付ける${a.kind}`, a.kind === '注記' ? 'ママ' : '', '',
+        (v) => ({ text: v ? `${selected}［＃「${selected}」${a.left ? 'の左' : ''}に「${v}」の${a.kind}］` : '' }));
       if (!y) return;
       replace(sel.from, sel.to, `${selected}［＃「${selected}」${a.left ? 'の左' : ''}に「${y}」の${a.kind}］`);
       break;
     }
     case 'widthBlock': {
-      const n = await askNumber('範囲の字詰め', '一行を何字にしますか？', 20); if (n === null || n < 1) return;
+      const n = await askNumber('範囲の字詰め', '一行を何字にしますか？', 20, 1, (k) => `［＃ここから${core.fullwidth(k)}字詰め］\n（選んだ行）\n［＃ここで字詰め終わり］`); if (n === null || n < 1) return;
       wrapBlock(`［＃ここから${core.fullwidth(n)}字詰め］`, '［＃ここで字詰め終わり］');
       break;
     }
     case 'table': {
-      const h = await choose('表', ['先頭の行を列の見出しにする', '見出しなし'], '列はタブで区切ります。');
-      if (!h) return;
-      wrapBlock(h.startsWith('先頭') ? '［＃ここから表、先頭行は見出し］' : '［＃ここから表］', '［＃ここで表終わり］');
+      const r0 = sel.empty ? null : selectedLines();
+      const src = r0 ? st.doc.sliceString(r0.from, r0.to) : '';
+      const rowsOf = (t: string) => t.split('\n').filter((l) => l.trim() !== '').map((l) => l.split('\t'));
+      const r = await ask('表', [
+        { label: '表の中身（一行が一行、列は Tab キーで区切る）', value: src, multiline: true, tabs: true,
+          hint: '表計算ソフトからの貼り付けもそのまま使えます。縦書きの本でも表は横組み' },
+        { label: '先頭の行を列の見出しにする', value: '1', check: true },
+      ], '入れる', ([t, h]) => {
+        const rows = rowsOf(t);
+        if (!rows.length) return { text: '', error: '中身を書いてください' };
+        const ns = rows.map((x) => x.length);
+        const n = ns[0];
+        const bad = ns.findIndex((k) => k !== n);
+        const open = h ? '［＃ここから表、先頭行は見出し］' : '［＃ここから表］';
+        const text = `${open}\n${rows.map((x) => x.join('\t')).join('\n')}\n［＃ここで表終わり］`;
+        if (bad >= 0) return { text, error: `列の数がそろっていません（1 行目は ${n} 列、${bad + 1} 行目は ${ns[bad]} 列）`, table: { header: !!h, rows } };
+        if (n < 2) return { text, error: '列が一つだけです。列は Tab キーで区切ってください', table: { header: !!h, rows } };
+        return { text, table: { header: !!h, rows } };
+      });
+      if (!r) return;
+      const rows = rowsOf(r[0]);
+      if (!rows.length) return;
+      const open = r[1] ? '［＃ここから表、先頭行は見出し］' : '［＃ここから表］';
+      const body = `${open}\n${rows.map((x) => x.join('\t')).join('\n')}\n［＃ここで表終わり］`;
+      if (r0) replace(r0.from, r0.to, body);
+      else insertLine(body);
       break;
     }
     case 'anchor': {
-      const id = await askText('参照先', 'ID（半角の英数字・_・-）', nextId('ref')); if (!id) return;
+      const id = await askText('参照先', 'ID（半角の英数字・_・-）', nextId('ref'), '',
+        (v) => (/^[A-Za-z0-9_-]{1,64}$/.test(v) ? { text: `［＃参照先：${v}］` } : { text: '', error: '半角の英数字・_・- の 64 字までにしてください' })); if (!id) return;
       if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) { await message('ID が使えません', '半角の英数字・_・- の 64 字までにしてください。'); return; }
       insertLine(`［＃参照先：${id}］`);
       break;
@@ -752,7 +877,11 @@ async function perform(a: Action) {
       const ext = a.t === 'extlink';
       const r = await ask(ext ? '外部リンク' : '参照', [
         { label: ext ? 'URL' : '参照先の ID', placeholder: ext ? 'https://' : 'ref1' },
-        { label: '表示する文字', value: selected }]);
+        { label: '表示する文字', value: selected }], 'OK', ([u, t]) => {
+          const okId = ext ? /^https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+$/.test(u) : /^[A-Za-z0-9_-]{1,64}$/.test(u);
+          if (u && !okId) return { text: '', error: ext ? 'URL は http:// か https:// で始まる半角で書いてください' : 'ID は半角の英数字・_・- の 64 字までです' };
+          return { text: u && t ? `［＃${ext ? '外部リンク' : '参照'}（${u}）：${t}］` : '' };
+        });
       if (!r || !r[0] || !r[1]) return;
       if (ext ? !/^https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]+$/.test(r[0]) : !/^[A-Za-z0-9_-]{1,64}$/.test(r[0])) {
         await message('書き方が違います', ext ? 'URL は http:// か https:// で始まる半角で書いてください。' : 'ID は半角の英数字・_・- の 64 字までです。'); return;
@@ -761,8 +890,9 @@ async function perform(a: Action) {
       break;
     }
     case 'note': {
-      const body = await askText(a.kind, `${a.kind}の本文`, '', 'あとで原稿の中で直せます'); if (body === null) return;
       const id = nextId('n');
+      const body = await askText(a.kind, `${a.kind}の本文`, '', '改行して何段落でも書けます。あとで原稿の中で直せます',
+        (v) => ({ text: `［＃注参照：${id}］\n…\n［＃ここから${a.kind}：${id}］\n${v}\n［＃ここで${a.kind}終わり］` }), true); if (body === null) return;
       const line = st.doc.lineAt(sel.to);
       const def = `\n［＃ここから${a.kind}：${id}］\n${body}\n［＃ここで${a.kind}終わり］`;
       const ref = `［＃注参照：${id}］`;
@@ -782,14 +912,15 @@ async function perform(a: Action) {
       break;
     }
     case 'okuri': {
-      const k = await askText('訓点送り仮名', '送り仮名', '', '例：ヲ・ニ・ス'); if (!k) return;
+      const k = await askText('訓点送り仮名', '送り仮名', '', '例：ヲ・ニ・ス', (v) => ({ text: v ? `［＃（${v}）］` : '' })); if (!k) return;
       replace(sel.to, sel.to, `［＃（${k}）］`);
       break;
     }
     case 'accent': {
       if (selected.includes('\n')) { await message('一行の中で選んでください', 'アクセント分解は、一行の中で選んでください。'); return; }
       const t = await askText('アクセント分解', '欧文（アクセントは字の後ろに記号で）', selected,
-        "例：cafe' → café、Ma:dchen → Mädchen、Espan~a → España。` ' ^ : ~ & , / _ と ae& oe& s&");
+        "例：cafe' → café、Ma:dchen → Mädchen、Espan~a → España。` ' ^ : ~ & , / _ と ae& oe& s&",
+        (v) => (/[^\x20-\x7E]/.test(v) ? { text: '', error: '半角の英数字と記号だけにしてください' } : { text: v ? `〔${v}〕` : '' }));
       if (!t) return;
       if (/[^\x20-\x7E]/.test(t)) { await message('半角の欧文で書いてください', 'アクセント分解の中は、半角の英数字と記号だけにしてください。'); return; }
       replace(sel.from, sel.to, `〔${t}〕`);
@@ -797,31 +928,31 @@ async function perform(a: Action) {
     }
     case 'imageGaiji': {
       const img = await pickImageName('外字の画像を選ぶ'); if (!img) return;
-      const d = await askText('画像外字', '字の説明', '', '例：「木＋世」'); if (d === null) return;
+      const d = await askText('画像外字', '字の説明', '', '例：「木＋世」', (v) => ({ text: `※［＃画像外字（${img}）${v ? '：' + v : ''}］` })); if (d === null) return;
       replace(sel.from, sel.to, `※［＃画像外字（${img}）${d ? '：' + d : ''}］`);
       break;
     }
     case 'teisei': {
       if (!selected || selected.includes('\n') || /[「」［］]/.test(selected)) { await message('文字を選んでください', '注記を付ける文字を、一行の中で選んでください。'); return; }
       if (a.mama) { replace(sel.to, sel.to, `［＃「${selected}」はママ］`); break; }
-      const y = await askText('底本では', `「${selected}」は、底本では何でしたか？`); if (!y) return;
+      const y = await askText('底本では', `「${selected}」は、底本では何でしたか？`, '', '', (v) => ({ text: v ? `［＃「${selected}」は底本では「${v}」］` : '' })); if (!y) return;
       replace(sel.to, sel.to, `［＃「${selected}」は底本では「${y}」］`);
       break;
     }
     case 'figure': {
       const img = await pickImageName('図版の画像を選ぶ'); if (!img) return;
-      const cap = await askText('図', '説明（なくてもよい）', '', '「／」で改行'); if (cap === null) return;
+      const cap = await askText('図', '説明（なくてもよい）', '', '「／」で改行', (v) => ({ text: core.figure(img, v) })); if (cap === null) return;
       insertLine(core.figure(img, cap));
       break;
     }
     case 'opener': {
       const img = await pickImageName('章扉の画像を選ぶ'); if (!img) return;
-      const t = await askText('章扉', '章の題名（目次に使う）', '', '「補遺／書誌」で階層。空なら直後の見出しから'); if (t === null) return;
+      const t = await askText('章扉', '章の題名（目次に使う）', '', '「補遺／書誌」で階層。空なら直後の見出しから', (v) => ({ text: core.opener(img, v) })); if (t === null) return;
       insertLine(core.opener(img, t));
       break;
     }
     case 'chapter': {
-      const t = await askText('章', '章の題名（目次に使う）', '', '「補遺／書誌」で階層'); if (!t) return;
+      const t = await askText('章', '章の題名（目次に使う）', '', '「補遺／書誌」で階層', (v) => ({ text: v ? `［＃章：${v}］` : '' })); if (!t) return;
       insertLine(`［＃章：${t}］`);
       break;
     }
@@ -846,11 +977,50 @@ async function about() {
     'egword Universal 2 の書き出しテキストから、脚注・文末注つきの縦書き EPUB3 を作ります。\n注記の書き方は SoraEPUB・tomBinder と共通です。');
 }
 
+function setFollow(on: boolean) {
+  follow = on;
+  store.set('follow', on ? 'on' : 'off');
+  $<HTMLInputElement>('pv-track').checked = on;
+  installMenu();
+  if (on) { lastPreviewLine = -1; lastPreviewHead = -1; updatePosition(); }
+  setStatus(on ? 'プレビューをカーソルに追随させます' : 'プレビューはカーソルに追随しません');
+}
+
+const ZOOM_MIN = 50, ZOOM_MAX = 300;
+function setPreviewZoom(z: number) {
+  z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z / 10) * 10));
+  appearance = { ...appearance, zoom: z };
+  store.set('appearance', JSON.stringify(appearance));
+  preview.setZoom(z);
+  if (pvWindow) pvChannel.send({ type: 'zoom', data: z });
+  showZoom();
+}
+function showZoom() {
+  const z = appearance.zoom;
+  $('pv-zoom-reset').textContent = `${z}%`;
+  $<HTMLButtonElement>('pv-zoom-out').disabled = z <= ZOOM_MIN;
+  $<HTMLButtonElement>('pv-zoom-in').disabled = z >= ZOOM_MAX;
+}
+
+function setViewMode(m: ViewMode) {
+  viewMode = m;
+  store.set('viewMode', m);
+  document.body.dataset.view = m;
+  document.querySelectorAll<HTMLButtonElement>('#view-switch button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.view === m);
+    b.setAttribute('aria-pressed', String(b.dataset.view === m));
+  });
+  installMenu();
+  if (m !== 'preview') view.requestMeasure();
+}
+
 function toggleAuto() { autoPreview = !autoPreview; ($('pv-auto') as HTMLInputElement).checked = autoPreview; store.set('autoPreview', autoPreview ? 'on' : 'off'); installMenu(); }
 function toggleProof() { showProof = !showProof; ($('pb-proof') as HTMLInputElement).checked = showProof; store.set('proof', showProof ? 'on' : 'off'); convert(); installMenu(); }
 
 async function editAppearance() {
-  appearance = await openAppearance(appearance, (a) => { applyAppearance(a); preview.setZoom(a.zoom); if (pvWindow) pvChannel.send({ type: 'zoom', data: a.zoom }); });
+  appearance = await openAppearance(appearance, (a) => { applyAppearance(a); preview.setZoom(a.zoom); if (pvWindow) pvChannel.send({ type: 'zoom', data: a.zoom }); },
+    { px: fontPx, set: setFontPx }, () => platform.listFonts());
+  showZoom();
   store.set('appearance', JSON.stringify(appearance));
 }
 
@@ -865,8 +1035,12 @@ const COMMANDS: Record<string, Command> = {
   'file.save': { label: '保存', run: () => save(), key: 'Mod-s' },
   'file.saveAs': { label: '別名で保存…', run: () => save(true), key: 'Mod-Shift-s' },
   'file.images': { label: '画像フォルダを選ぶ…', run: pickImages },
+  'file.reloadImages': { label: '画像フォルダを読み直す', run: reloadImages },
+  'file.recent': { label: '最近使ったファイル…', run: openRecent },
+  'file.clearRecent': { label: '一覧を消す', run: () => { store.set('recent', '[]'); installMenu(); } },
   'file.config': { label: '設定ファイルを選ぶ…', run: pickConfig },
   'file.editConfig': { label: '設定ファイルを編集…', run: editConfigFile },
+  'file.drafts': { label: '書きかけから戻す…', run: chooseDraft },
   'file.export': { label: 'EPUB を書き出す…', run: exportEpub, key: 'Mod-Shift-e' },
   'file.reveal': { label: revealLabel(), run: revealDoc },
   'file.quit': { label: '終了', run: quitApp },
@@ -886,6 +1060,13 @@ const COMMANDS: Record<string, Command> = {
   'view.reader': { label: '通し読み', run: openReader, key: 'Mod-Shift-r' },
   'view.zoomIn': { label: '文字を大きく', run: () => zoom(1), key: 'Mod-=', keys: ['Mod-Shift-='] },
   'view.zoomOut': { label: '文字を小さく', run: () => zoom(-1), key: 'Mod--' },
+  'view.follow': { label: 'プレビューをカーソルに追随', run: () => setFollow(!follow), check: () => follow },
+  'view.split': { label: '原稿とプレビューを並べる', run: () => setViewMode('split'), check: () => viewMode === 'split' },
+  'view.editorOnly': { label: '原稿だけを出す', run: () => setViewMode('editor'), check: () => viewMode === 'editor' },
+  'view.previewOnly': { label: 'プレビューだけを出す', run: () => setViewMode('preview'), check: () => viewMode === 'preview' },
+  'view.pvZoomIn': { label: 'プレビューを大きく', run: () => setPreviewZoom(appearance.zoom + 10) },
+  'view.pvZoomOut': { label: 'プレビューを小さく', run: () => setPreviewZoom(appearance.zoom - 10) },
+  'view.pvZoomReset': { label: 'プレビューを 100% に', run: () => setPreviewZoom(100) },
   'view.appearance': { label: '表示の設定…', run: editAppearance, key: 'Mod-,' },
   'help.manual': { label: '制作ガイド集（操作マニュアル・注記リファレンス）', run: () => platform.openExternal(URL_MANUAL) },
   'help.docs': { label: '注記の一覧（ウェブ）', run: () => platform.openExternal(URL_DOCS) },
@@ -898,7 +1079,7 @@ function platformKey(k: string): string | undefined { return platform.kind === '
 
 let keys: Map<string, string> | null = null;
 function commandForKey(e: KeyboardEvent): string | null {
-  keys ??= keyIndex(COMMANDS);
+  keys ??= keyIndex(COMMANDS, isMac);
   return keys.get(keyName(e, isMac)) ?? null;
 }
 
@@ -908,6 +1089,11 @@ function runCommand(id: string, src: 'key' | 'menu' | 'ctx') {
   const now = Date.now();
   if (lastRun.id === id && lastRun.src !== src && now - lastRun.t < 350) return;
   lastRun = { id, src, t: now };
+  if (id.startsWith('recent:')) {
+    const p = recentFiles()[Number(id.slice(7))];
+    if (p) openPath(p);
+    return;
+  }
   if (id.startsWith('pal:')) {
     const [, si, ii] = id.split(':').map(Number);
     const it = PALETTE[si]?.items[ii];
@@ -920,7 +1106,7 @@ function runCommand(id: string, src: 'key' | 'menu' | 'ctx') {
 /** アプリのメニューバーを作る */
 function installMenu() {
   if (platform.kind !== 'desktop') return;
-  (window as any).__TAURI__.core.invoke('install_menu', { menus: menuSpec(COMMANDS, isMac) })
+  (window as any).__TAURI__.core.invoke('install_menu', { menus: menuSpec(COMMANDS, isMac, recentFiles()) })
     .catch((e: unknown) => console.warn('メニューを作れませんでした', e));
 }
 
@@ -969,8 +1155,8 @@ function buildPalette() {
       b.type = 'button';
       b.className = 'pal';
       b.textContent = it.label;
-      if (it.key) { const k = document.createElement('kbd'); k.textContent = isMac ? '⌘R' : 'Ctrl+R'; b.appendChild(k); }
-      b.title = it.hint;
+      if (it.key) { const k = document.createElement('kbd'); k.textContent = keyLabel(it.key, isMac); b.appendChild(k); }
+      b.title = it.key ? `${it.hint}（${keyLabel(it.key, isMac)}）` : it.hint;
       b.addEventListener('mouseenter', () => { $('palette-hint').textContent = it.hint; });
       b.addEventListener('focus', () => { $('palette-hint').textContent = it.hint; });
       b.addEventListener('click', async () => { await perform(it.action); if (isNarrow()) showTab('edit'); });
@@ -989,11 +1175,13 @@ function showTab(name: string) {
   if (name === 'edit') view.requestMeasure();
 }
 
-function zoom(d: number) {
-  fontPx = Math.max(11, Math.min(32, fontPx + d));
+const FONT_MIN = 9, FONT_MAX = 48;
+function setFontPx(px: number) {
+  fontPx = Math.max(FONT_MIN, Math.min(FONT_MAX, px));
   store.set('fontPx', String(fontPx));
   view.dispatch({ effects: fontSize.reconfigure(fontTheme(fontPx)) });
 }
+function zoom(d: number) { setFontPx(fontPx + d); }
 
 function wire() {
   const on = (id: string, f: () => void) => $(id).addEventListener('click', f);
@@ -1003,12 +1191,20 @@ function wire() {
   on('btn-check', () => { convert(); if (isNarrow() && problems.length) showTab('problems'); });
   on('btn-export', exportEpub);
   on('img-pick', pickImages);
+  on('img-reload', reloadImages);
   on('cfg-pick', pickConfig);
   on('cfg-edit', editConfigFile);
   on('cfg-clear', () => { config = null; remember(); updateSettingsBar(); convert(); });
   on('pv-next', () => preview.step(1));
   on('pv-prev', () => preview.step(-1));
   on('pv-refresh', () => convert());
+  on('pv-zoom-in', () => setPreviewZoom(appearance.zoom + 10));
+  on('pv-zoom-out', () => setPreviewZoom(appearance.zoom - 10));
+  on('pv-zoom-reset', () => setPreviewZoom(100));
+  const track = $<HTMLInputElement>('pv-track');
+  track.checked = follow;
+  track.addEventListener('change', () => setFollow(track.checked));
+  document.querySelectorAll<HTMLButtonElement>('#view-switch button').forEach((b) => b.addEventListener('click', () => setViewMode(b.dataset.view as ViewMode)));
   on('btn-find', () => { openSearchPanel(view); });
   on('pv-window', togglePreviewWindow);
   on('pv-reader', openReader);
@@ -1024,7 +1220,7 @@ function wire() {
 
   // ⌘S などは、エディタの外にいても効くように
   window.addEventListener('keydown', (e) => {
-    const mod = isMac ? e.metaKey : e.ctrlKey;
+    const mod = isMac ? e.metaKey || e.ctrlKey : e.ctrlKey;
     if (!mod && !e.altKey) return;
     if (e.defaultPrevented) return;   // エディタが受けたキー（⌘G・⌥← など）
     const id = commandForKey(e);
@@ -1046,69 +1242,153 @@ function wire() {
   window.addEventListener('beforeunload', (e) => { if (dirty && platform.kind === 'browser') { e.preventDefault(); e.returnValue = ''; } });
 }
 
-/** 書きかけを保存しておき、落ちたり閉じたりしたあとに戻せるようにする（ブラウザ版とアプリの両方）。
- *  保存するか、「保存しない」を選ぶと消える */
+// ================================================================ 書きかけ
+// 保存していない書きかけを、原稿ごとに二世代残す（落ちたり閉じたりしたあとに戻せるように。ブラウザ版とアプリの両方）。
+// 保存するか、「保存しない」を選ぶと、その原稿の書きかけは消える
+
+interface Draft { name: string; path?: string | null; encoding: string; text: string; crlf?: boolean; at?: number }
+interface DraftRecord { cur: Draft; prev?: Draft }
+
+const draftKey = (path: string | null | undefined, name: string) => path ?? `名前なし:${name}`;
+const currentKey = () => draftKey(doc?.path, doc?.name ?? '新しいテキスト.txt');
+
+function draftIndex(): string[] {
+  try { return JSON.parse(store.get('drafts') || '[]'); } catch { return []; }
+}
+function readRecord(key: string): DraftRecord | null {
+  const raw = store.get('draft:' + key);
+  if (!raw) return null;
+  try { return JSON.parse(raw) as DraftRecord; } catch { return null; }
+}
+function writeRecord(key: string, r: DraftRecord | null) {
+  const ix = draftIndex().filter((k) => k !== key);
+  if (r) { store.set('draft:' + key, JSON.stringify(r)); ix.push(key); } else store.set('draft:' + key, null);
+  store.set('drafts', JSON.stringify(ix));
+}
+function clearDraft(key = currentKey()) {
+  writeRecord(key, null);
+  $('draft-state').textContent = '';
+}
+
+/** 前の版（書きかけ一件だけ）の記録を、新しい形に移す */
+function migrateDraft() {
+  const raw = store.get('draft');
+  if (!raw) return;
+  try {
+    const d = JSON.parse(raw) as Draft;
+    const key = draftKey(d.path, d.name);
+    if (!readRecord(key)) writeRecord(key, { cur: d });
+  } catch { /* 読めないものは捨てる */ }
+  store.set('draft', null);
+}
+
+function hhmm(at: number) { const d = new Date(at); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; }
+
 function saveDraft() {
   clearTimeout(draftTimer);
   draftTimer = window.setTimeout(() => {
     if (!dirty) return;
-    store.set('draft', JSON.stringify({ name: doc?.name ?? '新しいテキスト.txt', path: doc?.path ?? null, encoding, text: text(), crlf, at: Date.now() }));
+    const key = currentKey();
+    const now = Date.now();
+    const d: Draft = { name: doc?.name ?? '新しいテキスト.txt', path: doc?.path ?? null, encoding, text: text(), crlf, at: now };
+    const old = readRecord(key);
+    // 一つ前の世代は、1 分より前の書きかけにする（打つたびに入れ替わらないように）
+    let prev = old?.prev;
+    if (old?.cur && old.cur.text !== d.text && (!prev || now - (old.cur.at ?? 0) > 60_000)) prev = old.cur;
+    try {
+      writeRecord(key, { cur: d, prev });
+      $('draft-state').textContent = `書きかけを残しました ${hhmm(now)}`;
+    } catch {
+      $('draft-state').textContent = '書きかけを残せませんでした（保存してください）';
+    }
   }, 1500);
 }
-
-interface Draft { name: string; path?: string | null; encoding: string; text: string; crlf?: boolean; at?: number }
 
 function applyDraft(d: Draft) {
   encoding = d.encoding; encodingLabel = d.encoding === 'cp932' ? 'Shift_JIS' : d.encoding === 'utf-16' ? 'UTF-16' : 'UTF-8';
   crlf = !!d.crlf;
   resetDoc(view, d.text, fontPx);
+  editRev++;
   setDirty(true); updateTitle(); refreshPageStarts(); convert();
-}
-
-function readDraft(): Draft | null {
-  const raw = store.get('draft');
-  if (!raw) return null;
-  try { return JSON.parse(raw) as Draft; } catch { store.set('draft', null); return null; }
+  $('draft-state').textContent = '書きかけから戻しました（押すと、ほかの書きかけ）';
 }
 
 function when(at?: number): string {
   if (!at) return '';
   const d = new Date(at);
-  return `（${d.getMonth() + 1}月${d.getDate()}日 ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')} の状態）`;
+  return `（${d.getMonth() + 1}月${d.getDate()}日 ${hhmm(at)} の状態）`;
+}
+
+/** 書きかけを原稿に戻す。別の原稿のものなら、その原稿を開いてから */
+async function restoreDraft(d: Draft) {
+  const here = draftKey(d.path, d.name) === currentKey();
+  if (!here) {
+    if (!(await confirmDiscard())) return;
+    if (d.path && platform.openTextAt) {
+      const f = await platform.openTextAt(d.path);
+      if (f) await loadText(f); else doc = { name: d.name, bytes: new Uint8Array() };
+    } else {
+      doc = d.path ? null : { name: d.name, bytes: new Uint8Array() };
+    }
+  }
+  applyDraft(d);
+  setStatus(`書きかけを戻しました${when(d.at)}。保存するまでファイルは変わりません`);
+}
+
+/** メニュー「書きかけから戻す…」：残っている書きかけ（各原稿の最新と一つ前）から選ぶ */
+async function chooseDraft() {
+  const rows: { label: string; d: Draft; key: string }[] = [];
+  for (const key of draftIndex().slice().reverse()) {
+    const r = readRecord(key);
+    if (!r) continue;
+    rows.push({ label: `${r.cur.name}${when(r.cur.at)}`, d: r.cur, key });
+    if (r.prev) rows.push({ label: `${r.prev.name}　一つ前${when(r.prev.at)}`, d: r.prev, key });
+  }
+  if (!rows.length) { await message('書きかけはありません', '保存していない書きかけは残っていません。'); return; }
+  const pick = await choose('書きかけから戻す', rows.map((r) => r.label), '保存していない書きかけを、原稿ごとに最新と一つ前の二つまで残しています。');
+  const row = rows.find((r) => r.label === pick);
+  if (row) await restoreDraft(row.d);
 }
 
 async function restore() {
-  const d = readDraft();
+  migrateDraft();
   if (platform.kind === 'desktop') {
     const given: string | null = await (window as any).__TAURI__.core.invoke('initial_file');
     // 保存しないまま終わった（落ちた）書きかけがあれば、そのテキストを開いて戻すか尋ねる
-    const last = given ?? d?.path ?? store.get('lastFile');
+    const keys = draftIndex();
+    const newest = keys.length ? readRecord(keys[keys.length - 1]) : null;
+    const last = given ?? newest?.cur.path ?? store.get('lastFile');
     if (last && platform.openTextAt) {
       const f = await platform.openTextAt(last);
       if (f) await loadText(f);
     }
-    if (!d) return;
-    const same = (d.path ?? null) === (doc?.path ?? null);
-    if (same && d.text === text()) { store.set('draft', null); return; }
-    if (!same && d.path) return;   // 別のテキストを指定して開いたときは、書きかけは残しておく
+    const r = readRecord(currentKey()) ?? (!given && newest && !newest.cur.path ? newest : null);
+    if (!r) return;
+    const d = r.cur;
+    if (d.text === text()) { clearDraft(draftKey(d.path, d.name)); return; }
     const i = await message('保存していない変更があります',
-      `前回、「${d.name}」を保存しないまま終わりました${when(d.at)}。その変更を戻しますか？\n戻したあと、保存するまでファイルは変わりません。`,
+      `前回、「${d.name}」を保存しないまま終わりました${when(d.at)}。その変更を戻しますか？\n戻したあと、保存するまでファイルは変わりません。` +
+      '（あとで、メニューの「書きかけから戻す…」からも戻せます）',
       ['捨てる', 'あとで', '戻す']);
     if (i === 2) {
-      if (!d.path) doc = null;
+      if (!d.path) doc = { name: d.name, bytes: new Uint8Array() };
       applyDraft(d);
     } else if (i === 0) {
-      store.set('draft', null);
+      clearDraft(draftKey(d.path, d.name));
     }
     return;
   }
-  if (!d) return;
-  const i = await message('書きかけのテキストがあります', `「${d.name}」の書きかけを開きますか？${when(d.at)}`, ['捨てる', '開く']);
+  const keys = draftIndex();
+  const r = keys.length ? readRecord(keys[keys.length - 1]) : null;
+  if (!r) return;
+  const d = r.cur;
+  const i = await message('書きかけのテキストがあります', `「${d.name}」の書きかけを開きますか？${when(d.at)}` +
+    (keys.length > 1 ? `\nほかに ${keys.length - 1} 件あります（「書きかけから戻す…」で選べます）。` : ''), ['捨てる', '開く']);
   if (i === 1) {
     doc = { name: d.name, bytes: new Uint8Array() };
     applyDraft(d);
   } else if (i === 0) {
-    store.set('draft', null);
+    clearDraft(draftKey(d.path, d.name));
   }
 }
 
@@ -1126,6 +1406,7 @@ async function main() {
   const mod = 'Mod';
   view = createEditor($('editor'), {
     onChange() {
+      editRev++;
       setDirty(true);
       saveDraft();
       // 頁の区切りは、カーソルの動きで取り消されないよう、別のタイマーで作り直す
@@ -1133,7 +1414,9 @@ async function main() {
       pageTimer = window.setTimeout(() => { refreshPageStarts(); if (showOutline) refreshOutline(); updatePosition(); }, 300);
       if (autoPreview) scheduleConvert();
     },
-    onCursor() {
+    onCursor(composing) {
+      // 日本語入力の変換中は、プレビューを動かさない（確定したあとで合わせる）
+      if (composing) return;
       clearTimeout(posTimer);
       posTimer = window.setTimeout(updatePosition, 150);
     },
@@ -1145,8 +1428,13 @@ async function main() {
   resetDoc(view, '', fontPx);
   buildPalette();
   wire();
+  $('draft-state').addEventListener('click', () => { chooseDraft(); });
+  $('draft-state').title = '書きかけから戻す…';
+  installFileDrop((files, folder) => { openDropped(files, folder).catch((e) => message('開けませんでした', String(e))); });
   applyAppearance(appearance);
-  preview.zoom = appearance.zoom;
+  preview.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, appearance.zoom));
+  showZoom();
+  setViewMode(viewMode);
   preview.onSource = gotoSource;
   setSidebar(showOutline);
   updateTitle();
@@ -1163,6 +1451,14 @@ async function main() {
       if (await confirmDiscard()) (window as any).__TAURI__.core.invoke('quit_app');
     });
     ev.listen('menu', (e: { payload: string }) => runCommand(e.payload, 'menu'));
+    // Finder で開いた・アイコンに落とした・もう一度起動したときのファイルを、この窓で開く
+    const takeOpened = async () => {
+      const paths: string[] = await (window as any).__TAURI__.core.invoke('take_opened');
+      const p = paths.filter((x) => /\.(txt|text|aozora)$/i.test(x)).pop() ?? paths.pop();
+      if (p) await openPath(p);
+    };
+    ev.listen('open-file', () => { takeOpened().catch((e) => message('開けませんでした', String(e))); });
+    takeOpened().catch(() => {});
   }
 }
 

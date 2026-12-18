@@ -137,6 +137,8 @@ try {
   const landing = `<section class="intro"><h2>原稿から、一冊へ。</h2><p>egword Universal 2での準備、画面での制作、注記の確認を、三冊でたどれる資料集です。編集できるMarkdown、ブラウザで読めるHTML、印刷用PDFをそろえました。</p><div class="volumes">${volumes.map(([slug,t,no,pdf])=>`<article><p class="eyebrow">GUIDEBOOK / ${no}</p><h2><a href="${slug}.html">${esc(t)}</a></h2><p>${pdfLink(pdf)}　<a href="${slug}.md">Markdown</a></p></article>`).join('')}</div><h2>まず試す</h2><p><a href="samples/practice.txt">注記済み原稿</a> ／ <a href="samples/practice-raw.txt">注記前の原稿</a> ／ <a href="samples/practice.toml">設定</a> ／ <a href="samples/garden.svg">図版</a> ／ <a href="samples/practice.epub">完成EPUB</a></p><p>教材は本資料のために作成した創作・模式図です。</p><h2>この版の範囲</h2><p>対象は${VERSION}、確認したソースは${esc(ver.commit.slice(0,12))}です。SoraEPUBのガイドの構成（手順、入力例、表示例、注意、検証への導線）を参考に、egword2EPUBの現行実装に合わせて書き起こしました。egwordの説明は2.4.7同梱ヘルプを参照しました。</p><p>PDFのフォルダとassets・samples・referenceの構成を保って展開してください。HTMLの目次はJavaScriptなしでも読め、検索・スマホの目次切り替えにはJavaScriptを使います。</p></section>`;
   await fs.writeFile(path.join(out,'index.html'),wrap('制作ガイド集','00',landing,links,''));
 
+  // --no-pdf：HTML だけを作り直す（PDF は Mac の Chrome で作る）
+  if (!process.argv.includes('--no-pdf')) {
   const p = await browser.newPage({viewport:{width:1280,height:900}});
   for (const [slug,title,no,pdf] of volumes) {
     await p.goto(`${base}/docs/manuals/${slug}.html`);
@@ -147,4 +149,5 @@ try {
     console.log(`Generated ${pdf}`);
   }
   await p.close();
+  }
 } finally {await browser.close();await new Promise(r=>server.close(r));}

@@ -44,6 +44,22 @@ async fn save_dialog(app: tauri::AppHandle, name: String, kind: String) -> Optio
     path_string(d.blocking_save_file())
 }
 
+/// 入っている書体の名前（エディタの書体を選ぶため）。英語の名前と日本語の名前の両方を並べる
+#[tauri::command]
+async fn list_fonts() -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let mut db = fontdb::Database::new();
+        db.load_system_fonts();
+        let mut names: Vec<String> = db.faces()
+            .flat_map(|f| f.families.iter().map(|(n, _)| n.clone()).collect::<Vec<_>>())
+            .filter(|n| !n.is_empty() && !n.starts_with('.'))
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }).await.unwrap_or_default()
+}
+
 /// ファイルを読む（バイト列のまま返す）
 #[tauri::command]
 fn read_file(path: String) -> Result<tauri::ipc::Response, String> {
@@ -114,7 +130,27 @@ fn open_external(url: String) {
 fn initial_file() -> Option<String> {
     std::env::args().skip(1).find(|a| !a.starts_with('-')).and_then(|a| {
         std::fs::canonicalize(&a).ok().map(|p| p.to_string_lossy().into_owned())
-    })
+    }).or_else(|| OPENED.lock().ok().and_then(|mut v| if v.is_empty() { None } else { Some(v.remove(0)) }))
+}
+
+/// Finder で開いた・アイコンに落とした・二つ目に起動したときのファイル。画面の側が take_opened で受け取る
+static OPENED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// 開くよう頼まれたファイルを受け取る（受け取ったものは消す）
+#[tauri::command]
+fn take_opened() -> Vec<String> {
+    OPENED.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
+}
+
+/// 開くよう頼まれたファイルを覚えて、いまの窓に知らせる（新しい窓は作らない）
+fn request_open(app: &AppHandle, paths: Vec<String>) {
+    if paths.is_empty() { return; }
+    if let Ok(mut v) = OPENED.lock() { v.extend(paths); }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.set_focus();
+        let _ = w.emit("open-file", ());
+    }
 }
 
 /// 画面の側で保存の確認が済んだら呼ばれる（窓の大きさと位置を覚えてから終わる）
@@ -236,12 +272,20 @@ async fn open_preview_window(app: AppHandle) -> Result<(), String> {
 
 fn main() {
     let app = tauri::Builder::default()
+        // 二つ目を起動したら（Windows・Linux でファイルから開いたときなど）、いまの窓で開く
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            let paths = argv.iter().skip(1).filter(|a| !a.starts_with('-')).filter_map(|a| {
+                let p = std::path::Path::new(&cwd).join(a);
+                std::fs::canonicalize(p).ok().map(|p| p.to_string_lossy().into_owned())
+            }).collect();
+            request_open(app, paths);
+        }))
         .plugin(tauri_plugin_dialog::init())
         // 窓の大きさと位置を覚えて、次に起動したときに戻す
         .plugin(tauri_plugin_window_state::Builder::default().build())
         .invoke_handler(tauri::generate_handler![pick_file, pick_folder, save_dialog, read_file, write_file, list_dir,
                                                  open_external, quit_app, initial_file, install_menu, reveal,
-                                                 open_preview_window])
+                                                 open_preview_window, list_fonts, take_opened])
         // メニューを選んだら、その id を画面に知らせる
         .on_menu_event(|app, event| {
             let _ = app.emit_to("main", "menu", event.id().as_ref().to_string());
@@ -263,6 +307,12 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("起動できませんでした");
     app.run(|handle, event| {
+        // Finder でファイルを開いた・Dock のアイコンに落としたとき（Mac）
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Opened { urls } = &event {
+            let paths = urls.iter().filter_map(|u| u.to_file_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
+            request_open(handle, paths);
+        }
         // ⌘Q などで終わろうとしたときも、先に確かめる（quit_app からの終わりは code が付く）
         if let RunEvent::ExitRequested { api, code, .. } = event {
             if code.is_none() {

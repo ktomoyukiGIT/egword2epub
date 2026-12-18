@@ -15,12 +15,17 @@ export type Action =
 export interface Item { label: string; hint: string; action: Action; key?: string }
 export interface Section { title: string; items: Item[]; open?: boolean }
 
-const deco = (names: string[], hint: string): Item[] => names.map((n) => ({ label: n, hint, action: { t: 'decorate', name: n } }));
+/** よく使う飾りのキー（Mac は ⌃⌥、ほかは Ctrl+Alt） */
+const DECO_KEYS: Record<string, string> = {
+  大見出し: 'Ctl-Alt-1', 中見出し: 'Ctl-Alt-2', 小見出し: 'Ctl-Alt-3',
+  傍点: 'Ctl-Alt-k', 傍線: 'Ctl-Alt-l', 太字: 'Ctl-Alt-b', 縦中横: 'Ctl-Alt-t',
+};
+const deco = (names: string[], hint: string): Item[] => names.map((n) => ({ label: n, hint, action: { t: 'decorate', name: n }, key: DECO_KEYS[n] }));
 const blk = (label: string, open: string, close: string, hint: string): Item => ({ label, hint, action: { t: 'block', open, close } });
 
 export const PALETTE: Section[] = [
   { title: '頁と章', open: true, items: [
-    { label: '改ページ', hint: 'ここで頁を改める。', action: { t: 'line', s: '［＃改ページ］' } },
+    { label: '改ページ', hint: 'ここで頁を改める。', action: { t: 'line', s: '［＃改ページ］' }, key: 'Ctl-Alt-Enter' },
     { label: '章扉…', hint: '画像を章扉として置き、ここから新しい章。題名は目次にだけ使う。', action: { t: 'opener' } },
     { label: '章…', hint: 'この頁を目次に載せ、ここから新しい章（本文には何も出ない）。「補遺／書誌」で階層。', action: { t: 'chapter' } },
     { label: '目次を置く', hint: 'ここに目次を作る。', action: { t: 'line', s: '［＃目次］' } },
@@ -35,7 +40,7 @@ export const PALETTE: Section[] = [
   { title: 'ルビ・文字の飾り', open: true, items: [
     { label: 'ルビ…', hint: '選んだ文字にルビ。漢字以外や途中からの語には「｜」を自動で付ける。', action: { t: 'ruby' }, key: 'Mod-r' },
     { label: '誌名《《 》》', hint: '誌名・紙名。ルビと区別するために二重の《《 》》にする。', action: { t: 'periodical' } },
-    { label: '外字…', hint: '※［＃「説明」、U+XXXX］ または JIS の面区点番号（第3水準1-85-25）の外字注記。', action: { t: 'gaiji' } },
+    { label: '外字…', hint: '※［＃「説明」、U+XXXX］ または JIS の面区点番号（第3水準1-85-25）の外字注記。', action: { t: 'gaiji' }, key: 'Ctl-Alt-g' },
     { label: '左にルビ…', hint: '選んだ文字の左（横書きでは下）にルビ。［＃「X」の左に「Y」のルビ］', action: { t: 'sideRuby', left: true, kind: 'ルビ' } },
     { label: '「ママ」などの注記…', hint: '選んだ文字の横に小さく「ママ」などを付ける。［＃「X」に「ママ」の注記］', action: { t: 'sideRuby', left: false, kind: '注記' } },
     ...deco(['傍点', '白ゴマ傍点', '丸傍点', '白丸傍点', '黒三角傍点', '白三角傍点', '二重丸傍点', '蛇の目傍点', 'ばつ傍点',
@@ -57,7 +62,7 @@ export const PALETTE: Section[] = [
   ] },
   { title: '文字の大小', items: deco(['１段階小さな文字', '２段階小さな文字', '１段階大きな文字', '２段階大きな文字'], '選んだ文字の大きさを変える。') },
   { title: '一行の字下げ・字上げ', items: [
-    { label: '字下げ…', hint: '行頭に ［＃N字下げ］。選んだ行すべてに付く。', action: { t: 'indent' } },
+    { label: '字下げ…', hint: '行頭に ［＃N字下げ］。選んだ行すべてに付く。', action: { t: 'indent' }, key: 'Ctl-Alt-i' },
     { label: '地付き', hint: '行を地付きに。', action: { t: 'prefix', s: '［＃地付き］' } },
     { label: '地から字上げ…', hint: '地付きにして N 字上げる。', action: { t: 'raise' } },
     { label: '中央揃え', hint: '行を中央揃えに（縦書きでは天地の中央）。', action: { t: 'prefix', s: '［＃中央揃え］' } },
@@ -80,14 +85,14 @@ export const PALETTE: Section[] = [
     blk('横組み', '［＃ここから横組み］', '［＃ここで横組み終わり］', '縦書きの本の中で、選んだ行を横組みに（原詩など）。'),
   ] },
   { title: '図版・区切り', items: [
-    { label: '図…', hint: '画像を図版として置く。説明を付けられる（「／」で改行）。', action: { t: 'figure' } },
+    { label: '図…', hint: '画像を図版として置く。説明を付けられる（「／」で改行）。', action: { t: 'figure' }, key: 'Ctl-Alt-p' },
     blk('キャプション（複数行）', '［＃ここからキャプション］', '［＃ここでキャプション終わり］', '選んだ行を、直前の図版の説明にする（間が空行だけなら同じ図版に付く）。'),
     ...['実線', '破線', '点線', '二重線'].map((s) => ({ label: `区切り線（${s}）`, hint: '一行の区切り線。',
       action: { t: 'line' as const, s: `［＃区切り線、${s}］` } })),
   ] },
   { title: '注（ID で結ぶ）', items: [
-    { label: '脚注…', hint: 'カーソルの位置に ［＃注参照：ID］、その行の後ろに注の本文を入れる（SoraEPUB・tomBinder と同じ書き方）。egword の ※1 の形の注はそのままで構わない。', action: { t: 'note', kind: '脚注' } },
-    { label: '文末注…', hint: '脚注と同じ形で、本の終わりにまとめる注。', action: { t: 'note', kind: '文末注' } },
+    { label: '脚注…', hint: 'カーソルの位置に ［＃注参照：ID］、その行の後ろに注の本文を入れる（SoraEPUB・tomBinder と同じ書き方）。egword の ※1 の形の注はそのままで構わない。', action: { t: 'note', kind: '脚注' }, key: 'Ctl-Alt-f' },
+    { label: '文末注…', hint: '脚注と同じ形で、本の終わりにまとめる注。', action: { t: 'note', kind: '文末注' }, key: 'Ctl-Alt-e' },
   ] },
   { title: '校訂（本には出ない）', items: [
     { label: '底本では…', hint: '選んだ文字が底本では違っていたことを書き残す ［＃「X」は底本では「Y」］。本には出ない。', action: { t: 'teisei', mama: false } },

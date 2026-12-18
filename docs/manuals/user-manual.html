@@ -1,5 +1,5 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜操作マニュアル</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 01</p><nav aria-label="章目次"><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 01</div><p class="product">egword2EPUB</p><h1>操作マニュアル</h1><p class="edition">0.3.3 ｜ 2026.12.18</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="user-manual.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></div><p>原稿を整え、注記を入れ、一冊のEPUBに仕上げる。</p>
-<p>対象：0.3.3 ／ 2026年12月18日版。本文中の「Mod」はMacでは⌘、Windows・LinuxではCtrlです。</p>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜操作マニュアル</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 01</p><nav aria-label="章目次"><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 01</div><p class="product">egword2EPUB</p><h1>操作マニュアル</h1><p class="edition">0.4.0 ｜ 2026.12.18</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="user-manual.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></div><p>原稿を整え、注記を入れ、一冊のEPUBに仕上げる。</p>
+<p>対象：0.4.0 ／ 2026年12月18日版。本文中の「Mod」はMacでは⌘、Windows・LinuxではCtrlです。</p>
 <h2 id="chapter-1">01　制作を始める前に</h2>
 <p>egword2EPUBは、egword Universal 2から書き出したテキストや、青空文庫形式の注記を含むテキストから、リフロー型のEPUB 3を作るアプリです。縦書きが既定で、横書きも指定できます。本文はエディタで編集し、注記の結果をプレビューで確認します。</p>
 <p>紙の用紙サイズや行数を固定する形式ではありません。読書アプリの画面幅・文字サイズによって、行やページの切れ目は変わります。本書の「頁」は主に原稿の改ページによる区切りを指し、端末の表示ページ数とは一致しません。</p>
@@ -71,11 +71,11 @@
 </thead>
 <tbody><tr>
 <td>上段</td>
-<td>新規、開く、保存、探す、調べる、EPUBを書き出す</td>
+<td>新規、開く、保存、表示の切り替え（両方・原稿・プレビュー）、探す、調べる、EPUBを書き出す</td>
 </tr>
 <tr>
 <td>設定欄</td>
-<td>画像と設定ファイルを選択。設定の新規作成・編集</td>
+<td>画像と設定ファイルを選択。画像フォルダの読み直し（↻）。設定の新規作成・編集</td>
 </tr>
 <tr>
 <td>左の「注記」</td>
@@ -91,7 +91,7 @@
 </tr>
 <tr>
 <td>右</td>
-<td>プレビュー。頁送り、自動更新、更新、別窓、通し読み</td>
+<td>プレビュー。頁送り、自動更新、更新、別窓、通し読み。下端にカーソルへの追随と倍率（−／100%／＋）</td>
 </tr>
 <tr>
 <td>下</td>
@@ -99,7 +99,7 @@
 </tr>
 <tr>
 <td>エディタ下端</td>
-<td>カーソルの行、原稿の頁、文字コード、改行形式、版</td>
+<td>カーソルの行、原稿の頁、文字コード、改行形式、書きかけの状態、版</td>
 </tr>
 </tbody></table>
 <p>デスクトップ版にはメニューバーの「ファイル」「編集」「注記」「表示」「ヘルプ」もあります。エディタの右クリックメニューからも注記を付けられます。</p>
@@ -122,13 +122,14 @@
 <h2 id="chapter-5">05　原稿を開く・新規に書く</h2>
 <p>「開く」（Mod+O）でテキストを読み込みます。egwordの文書ファイルやPDFを直接変換する機能ではありません。egwordでは先に「ファイル → 書き出し… → テキスト形式」で書き出します。</p>
 <p>推奨はUTF-8・LFです。現行コアはUTF-8、Shift_JIS（CP932）、BOM付きUTF-16を読みます。BOMなしUTF-16は自動判別の対象ではありません。文字コードを判別できない場合は変換できません。文字化けしたまま保存せず、原稿側からUTF-8で再出力してください。</p>
+<p>テキストファイルを画面に落としても開けます。画像を落とすと画像の一覧に加わり、画像のフォルダを落とすとそのフォルダを使います。設定ファイル（.toml）は、設定の css に書いた CSS といっしょに落とします。デスクトップ版ではFinderの「このアプリケーションで開く」からも開け、すでに開いている窓で読み込みます。ファイルのメニューの「最近使ったファイル」から、前に使った原稿を開き直せます。ブラウザ版で落としたテキストは、保存するときに保存先を選びます。</p>
 <p>「新規」で空の原稿を作れます。未保存の変更があるときは、保存・破棄の確認に従います。最初の保存時に分かりやすい名前を付けてください。</p>
 <p>デスクトップ版は原稿と同じフォルダの画像を初期選択し、原稿ごとの画像・設定の指定を記憶します。移動・改名したファイルは再選択します。ブラウザで再開するときも、画像と設定を確認してください。</p>
 <h2 id="chapter-6">06　編集・検索・表示設定</h2>
 <p><img src="assets/appearance.png" alt="作業画面の書体・色・倍率を調整する"></p>
 <p>エディタはプレーンテキストです。注記も文字として編集できます。Mod+Zで取り消し、Mod+Shift+Zでやり直します。注記のボタンから行った一まとまりの編集も、取り消してやり直せます。</p>
-<p>「探す」（Mod+F）で検索・置換パネルを開きます。正規表現を有効にした置換は、原稿全体を変える前に一件ずつ確認してください。注記の括弧や注番号も置換対象になります。検索パネルが開いている間、Mod+G／Mod+Shift+Gは次／前の検索結果へ移動します。</p>
-<p>「表示の設定…」（Mod+,）では、エディタの書体・文字色・背景色とプレビュー倍率を変えられます。プレビュー倍率は60〜200%です。読みづらい配色は補正されます。これらは作業画面の設定です。EPUBの書体や色を変えるにはCSSや注記を使います。エディタの文字サイズはMod++／Mod+-でも変えられます。</p>
+<p>「探す」（Mod+F）で検索・置換パネルを開きます。正規表現を有効にした置換は、原稿全体を変える前に一件ずつ確認してください。注記の括弧や注番号も置換対象になります。検索パネルには一致した数と、いま何件目かが「n／N 件」で出ます。検索パネルが開いている間、Mod+G／Mod+Shift+Gは次／前の検索結果へ移動します。</p>
+<p>「表示の設定…」（Mod+,）では、エディタの書体・文字の大きさ（9〜48px）・文字色・背景色とプレビュー倍率を変えられます。「入っている書体を使う」に、パソコンに入っている書体の名前を入れられます（デスクトップ版は一覧から選べます。ブラウザ版は「一覧を読む」で、対応するブラウザなら一覧を読みます）。プレビュー倍率は50〜300%で、プレビューの下端の−／＋でも変えられます。読みづらい配色は補正されます。これらは作業画面の設定です。EPUBの書体や色を変えるにはCSSや注記を使います。エディタの文字サイズはMod++／Mod+-でも変えられます。</p>
 <h2 id="chapter-7">07　注記を付ける三つの方法</h2>
 <table>
 <thead>
@@ -161,6 +162,8 @@
 続く段落。
 ［＃ここで字下げ終わり］
 </code></pre>
+<p>注記の入力の窓には、入る注記がその場で「入る注記」として出ます。書き方が違うときは理由が出て、OKを押せません。脚注・文末注の本文は、改行して何段落でも書けます。</p>
+<p>よく使う注記にはキーがあります（Macは⌃⌥、Windows・LinuxはCtrl+Alt）。改ページ（Enter）、大・中・小見出し（1・2・3）、傍点（K）、傍線（L）、太字（B）、縦中横（T）、外字（G）、字下げ（I）、図（P）、脚注（F）、文末注（E）です。左の一覧のボタンにもキーが出ます。</p>
 <p>注記の記号は全角です。<code>［＃…］</code>の角括弧・＃、<code>（…）</code>、<code>：</code>を半角へ変えると、同じ構文として読めない場合があります。数字は半角・全角のどちらも使えます。</p>
 <h2 id="chapter-8">08　ルビ・文字装飾・校訂</h2>
 <p>「ルビ…」（Mod+R）は選択した語に読みを付けます。漢字以外や混じり語には範囲を示す全角<code>｜</code>が必要です。ボタンによる挿入は必要に応じて補います。</p>
@@ -258,7 +261,7 @@
 図版を確認する
 ［＃ここで箇条書き終わり］
 </code></pre>
-<p>表は列をタブで区切ります。スペースで列を揃えたテキストは表になりません。「表…」から見出し行の有無を指定できます。表は縦書きの本でも横組みです。</p>
+<p>表は列をタブで区切ります。スペースで列を揃えたテキストは表になりません。「表…」の窓に中身を書くと（列はTabキーで区切る。表計算ソフトからの貼り付けもそのまま使えます）、表の見本が出ます。列の数がそろっていなければ、どの行かを知らせます。先に行を選んでから押すと、その行が中身に入ります。見出し行の有無もこの窓で選びます。表は縦書きの本でも横組みです。</p>
 <pre><code class="language-text">［＃ここから表、先頭行は見出し］
 項目	内容
 観察日	十二月十八日
@@ -342,12 +345,12 @@ lines = [&quot;本書は操作練習用の創作です。&quot;]
 <p>警告のある原稿でも変換を継続する場合があります。一方、TOMLの構文エラーや注の書式衝突などは変換を停止します。「EPUBが保存できた」と「問題がない」は別々に確認します。</p>
 <h2 id="chapter-16">16　プレビュー・別窓・通し読み</h2>
 <p><img src="assets/reader.png" alt="通し読みで本全体を続けて確認する"></p>
-<p>プレビューはカーソルのある原稿の位置に追従します。入力を止めてしばらくすると更新され、同じ頁内の編集位置にも移ります。自動更新を外した場合は「更新」で作り直します。</p>
+<p>プレビューはカーソルのある原稿の位置に追従します。入力を止めてしばらくすると更新され、同じ頁内の編集位置にも移ります。日本語入力の変換中は動きません。追随は、プレビューの下端の「カーソルに追随」で切れます。上段の「両方」「原稿」「プレビュー」で、原稿だけ・プレビューだけを広く出せます。自動更新を外した場合は「更新」で作り直します。</p>
 <p>「‹」で次、「›」で前へ移動します。「別窓」でプレビューを分離できます。ポップアップが許可されていないブラウザでは許可してください。「通し読み」（Mod+Shift+R）は全体を続けて確認する表示です。章を選んで移動し、Escまたは「閉じる」で戻ります。プレビューや通し読みの文字を押すと、対応する原稿位置へ移動できます。</p>
 <p>確認する順番は、章の順、本文中の目次、図版と説明、ルビの範囲、注の相互リンク、表とリスト、奥付です。プレビューは読書アプリの完全な再現ではありません。</p>
 <h2 id="chapter-17">17　保存・再開・バックアップ</h2>
 <p>原稿は「保存」（Mod+S）、別名はMod+Shift+Sです。元の文字コード、BOMの有無、LF／CRLFを扱います。旧Mac形式のCRだけの原稿は読み込み時に正規化されるため、完全なバイト一致の保存を前提にしないでください。Shift_JISにない文字を加えた場合はUTF-8への変更を確認されます。</p>
-<p>書きかけのテキストは、ブラウザ版・デスクトップ版ともに作業画面側へ一時保存されます。入力から約1.5秒後に記録するため、直前の操作まで必ず残るとは限りません。これはテキストの補助的な復元で、画像・TOML・CSSを一式で保管する機能ではありません。ブラウザデータ削除、プライベートモード、保存容量等で失われることがあります。</p>
+<p>書きかけのテキストは、ブラウザ版・デスクトップ版ともに作業画面側へ一時保存されます。入力から約1.5秒後に記録するため、直前の操作まで必ず残るとは限りません。原稿ごとに、最新と一つ前の二つまで残します。エディタ下端に記録した時刻が出て、押すと（またはファイルのメニューの「書きかけから戻す…」で）残っている書きかけから選んで戻せます。保存している最中に書き足した分は、保存のあとも未保存のまま残ります。これはテキストの補助的な復元で、画像・TOML・CSSを一式で保管する機能ではありません。ブラウザデータ削除、プライベートモード、保存容量等で失われることがあります。</p>
 <p>デスクトップ版は前回のファイルを開き直し、未保存の書きかけがあれば「捨てる」「あとで」「戻す」から選べます。「戻す」はエディタへ変更を戻す操作で、ファイルは保存するまで変わりません。ブラウザ版では「捨てる」「開く」から選びます。保存した場合や、終了時に「保存しない」を選んだ場合は、書きかけの記録を消します。作業が一区切りついたら実ファイルへ保存します。次の組を同じ日付のフォルダへ複製しておくと再制作できます。</p>
 <ul>
 <li>注記済みテキストと書き出し前のegword原稿</li>
@@ -415,6 +418,10 @@ lines = [&quot;本書は操作練習用の創作です。&quot;]
 <td>Mod+,</td>
 </tr>
 <tr>
+<td>よく使う注記</td>
+<td>Macは⌃⌥＋キー、ほかはCtrl+Alt＋キー（07を参照）</td>
+</tr>
+<tr>
 <td>EPUB出力</td>
 <td>Mod+Shift+E</td>
 </tr>
@@ -428,4 +435,4 @@ lines = [&quot;本書は操作練習用の創作です。&quot;]
 </tr>
 </tbody></table>
 <p>ブラウザ自身が使うショートカットは、フォーカスや環境によってアプリへ届かないことがあります。その場合は画面のボタンを使います。</p>
-<footer>egword2EPUB 0.3.3 ｜ 原稿から、一冊へ。<br>2026年12月18日版</footer></main></body></html>
+<footer>egword2EPUB 0.4.0 ｜ 原稿から、一冊へ。<br>2026年12月18日版</footer></main></body></html>

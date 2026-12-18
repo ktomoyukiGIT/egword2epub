@@ -2,10 +2,10 @@
 import { EditorState, RangeSetBuilder, StateEffect, StateField, Compartment } from '@codemirror/state';
 import {
   Decoration, DecorationSet, EditorView, MatchDecorator, ViewPlugin, ViewUpdate, WidgetType,
-  drawSelection, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers,
+  drawSelection, dropCursor, highlightActiveLine, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers,
 } from '@codemirror/view';
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands';
-import { highlightSelectionMatches, search, searchKeymap } from '@codemirror/search';
+import { SearchQuery, getSearchQuery, highlightSelectionMatches, search, searchKeymap, searchPanelOpen, setSearchQuery } from '@codemirror/search';
 
 /** 探す・置き換えの欄などの日本語 */
 const PHRASES = {
@@ -24,6 +24,48 @@ function matcher(re: RegExp, cls: string) {
     update(u: ViewUpdate) { this.decorations = deco.updateDeco(u, this.decorations); }
   }, { decorations: (v) => v.decorations });
 }
+
+/** 探す欄に「n／N 件」を出す（SoraEPUB と同じ）。数えるのは、欄を開いているあいだ、少し間をおいてから */
+const searchCount = ViewPlugin.fromClass(class {
+  timer: number | undefined;
+  constructor(readonly view: EditorView) { this.schedule(); }
+  update(u: ViewUpdate) { if (u.docChanged || u.selectionSet || u.transactions.some((t) => t.effects.length)) this.schedule(); }
+  schedule() { clearTimeout(this.timer); this.timer = window.setTimeout(() => this.count(), 120); }
+  count() {
+    const v = this.view;
+    if (!searchPanelOpen(v.state)) return;
+    const panel = v.dom.querySelector('.cm-search');
+    if (!panel) return;
+    let out = panel.querySelector<HTMLElement>('.cm-search-count');
+    if (!out) {
+      out = document.createElement('span');
+      out.className = 'cm-search-count';
+      out.setAttribute('aria-live', 'polite');
+      panel.querySelector('button[name=close]')?.before(out);
+      // 打つたびに数える（探す欄は Enter や keyup で確定するので、日本語入力の確定前や貼り付けでも数えるように）
+      const field = panel.querySelector<HTMLInputElement>('input[name=search]');
+      field?.addEventListener('input', () => {
+        const q0 = getSearchQuery(v.state);
+        if (q0.search === field.value) return;
+        v.dispatch({ effects: setSearchQuery.of(new SearchQuery({ search: field.value, caseSensitive: q0.caseSensitive, literal: q0.literal,
+          regexp: q0.regexp, wholeWord: q0.wholeWord, replace: q0.replace })) });
+      });
+    }
+    const q = getSearchQuery(v.state);
+    if (!q.valid || !q.search) { out.textContent = ''; return; }
+    const sel = v.state.selection.main;
+    let n = 0, cur = 0;
+    const LIMIT = 9999;
+    const c = q.getCursor(v.state) as Iterator<{ from: number; to: number }>;
+    for (let r = c.next(); !r.done; r = c.next()) {
+      n++;
+      if (r.value.from === sel.from && r.value.to === sel.to) cur = n;
+      if (n > LIMIT) break;
+    }
+    out.textContent = n === 0 ? '見つかりません' : n > LIMIT ? `${LIMIT} 件以上` : cur ? `${cur}／${n} 件` : `${n} 件`;
+  }
+  destroy() { clearTimeout(this.timer); }
+});
 
 /** 改ページ記号（\f）を「改頁」の印で見せる */
 class FormFeed extends WidgetType {
@@ -61,7 +103,8 @@ const pageStarts = StateField.define<DecorationSet>({
 
 export interface EditorHooks {
   onChange(): void;
-  onCursor(): void;
+  /** composing：日本語入力の変換中 */
+  onCursor(composing: boolean): void;
 }
 
 export const fontSize = new Compartment();
@@ -80,6 +123,7 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks, extraKeys:
       highlightActiveLine(),
       history(),
       drawSelection(),
+      dropCursor(),   // 選んだ文字をドラッグで動かすとき、落とす場所に線を出す（Mac は Option でコピー）
       highlightSpecialChars({
         render: (code, description, placeholder) => {
           if (code === 12) return new FormFeed().toDOM();
@@ -92,6 +136,7 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks, extraKeys:
       }),
       EditorView.lineWrapping,
       search({ top: true }),
+      searchCount,
       highlightSelectionMatches(),
       matcher(/(?:※|＊|注)[0-9０-９]+|\[[0-9０-９]+\]/g, 'cm-note'),
       matcher(/《《[^《》\n]*》》|《[^《》\n]*》|｜/g, 'cm-ruby'),
@@ -102,7 +147,7 @@ export function createEditor(parent: HTMLElement, hooks: EditorHooks, extraKeys:
       keymap.of([...extraKeys, ...searchKeymap, ...historyKeymap, ...defaultKeymap, indentWithTab]),
       EditorView.updateListener.of((u) => {
         if (u.docChanged) hooks.onChange();
-        if (u.docChanged || u.selectionSet) hooks.onCursor();
+        if (u.docChanged || u.selectionSet) hooks.onCursor(u.view.composing);
       }),
       EditorView.contentAttributes.of({ spellcheck: 'false', autocorrect: 'off', autocapitalize: 'off', lang: 'ja' }),
   ];
