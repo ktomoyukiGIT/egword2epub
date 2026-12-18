@@ -80,6 +80,18 @@ static IMG_ID_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("[^A-Za-z0-9]"));
 
 fn img_id(name: &str) -> String { format!("img_{}", IMG_ID_RE.sub(name, "_")) }
 
+/// 画像ごとの id。英数字以外を「_」にするので a-b.jpg と a_b.jpg が同じになりうる。重なったら _2、_3 を付ける
+fn img_ids(images: &[String]) -> Vec<String> {
+    let mut used: std::collections::HashSet<String> = std::collections::HashSet::new();
+    images.iter().map(|im| {
+        let base = img_id(im);
+        let mut id = base.clone();
+        let mut n = 2;
+        while !used.insert(id.clone()) { id = format!("{}_{}", base, n); n += 1; }
+        id
+    }).collect()
+}
+
 fn metadata_xml(book: &Table, fallback_title: &str, ctx: &mut Context) -> String {
     let mut out = vec![format!("<dc:title id=\"title\">{}</dc:title>", esc(&title_of(book, fallback_title)))];
     if let Some(fa) = book.get("title_file_as").filter(|v| truthy(v)) {
@@ -114,7 +126,7 @@ fn cover_page(ctx: &Context) -> String {
     let (cw, ch) = ctx.images_src.bytes(&cover).and_then(|b| image_size(&b)).unwrap_or((1600, 2560));
     let svg = format!("<section epub:type=\"cover\"><svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" \
 version=\"1.1\" width=\"100%\" height=\"100%\" viewBox=\"0 0 {cw} {ch}\" preserveAspectRatio=\"xMidYMid meet\">\
-<image width=\"{cw}\" height=\"{ch}\" xlink:href=\"images/{}\"/></svg></section>", cover, cw = cw, ch = ch);
+<image width=\"{cw}\" height=\"{ch}\" xlink:href=\"{}\"/></svg></section>", image_href(&cover), cw = cw, ch = ch);
     xhtml("表紙", &svg, "cover")
 }
 
@@ -131,12 +143,16 @@ fn opf_xml(ctx: &Context, files: &[OutputFile], metadata: &str, identifier: &str
         manifest.push(format!("<item id=\"{}\" href=\"{}\" media-type=\"application/xhtml+xml\"{}/>", id, f.name, props));
         spine.push(format!("<itemref idref=\"{}\"/>", id));
     }
-    for im in &ctx.images {
+    let ids = img_ids(&ctx.images);
+    let mut cover_id = None;
+    for (im, id) in ctx.images.iter().zip(&ids) {
         let mt = media_type(im).unwrap_or("application/octet-stream");
-        let prop = if ctx.cover.as_deref() == Some(im.as_str()) { " properties=\"cover-image\"" } else { "" };
-        manifest.push(format!("<item id=\"{}\" href=\"images/{}\" media-type=\"{}\"{}/>", img_id(im), im, mt, prop));
+        let is_cover = ctx.cover.as_deref() == Some(im.as_str());
+        if is_cover { cover_id = Some(id.clone()); }
+        let prop = if is_cover { " properties=\"cover-image\"" } else { "" };
+        manifest.push(format!("<item id=\"{}\" href=\"{}\" media-type=\"{}\"{}/>", id, image_href(im), mt, prop));
     }
-    let cover_meta = ctx.cover.as_ref().map(|c| format!("<meta name=\"cover\" content=\"{}\"/>", img_id(c))).unwrap_or_default();
+    let cover_meta = cover_id.map(|c| format!("<meta name=\"cover\" content=\"{}\"/>", c)).unwrap_or_default();
     format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?>
 <package xmlns=\"http://www.idpf.org/2007/opf\" version=\"3.0\" unique-identifier=\"bookid\" xml:lang=\"ja\">
 <metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">

@@ -20,6 +20,27 @@ pub fn decoration(name: &str) -> Option<&'static str> {
     })
 }
 
+/// 画像を指す href（images/名前）。XML の特殊文字と、URL で意味を持つ字（空白・%・#・?）を符号にする。
+/// 日本語などの名前はそのまま（EPUB では IRI として使える）
+pub fn image_href(name: &str) -> String {
+    let mut out = String::from("images/");
+    for c in name.chars() {
+        match c {
+            ' ' => out.push_str("%20"),
+            '%' => out.push_str("%25"),
+            '#' => out.push_str("%23"),
+            '?' => out.push_str("%3F"),
+            '"' => out.push_str("%22"),
+            '\'' => out.push_str("%27"),
+            '<' => out.push_str("%3C"),
+            '>' => out.push_str("%3E"),
+            '&' => out.push_str("&amp;"),
+            _ => out.push(c),
+        }
+    }
+    out
+}
+
 // ---------------------------------------------------------------- templates
 
 pub fn xhtml(title: &str, body: &str, cls: &str) -> String {

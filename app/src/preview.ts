@@ -82,7 +82,9 @@ export class Preview {
     let h = x.replace(/<\?xml[^>]*\?>\s*/, '').replace(/<!DOCTYPE[^>]*>\s*/, '<!DOCTYPE html>\n');
     h = h.replace(/<link rel="stylesheet"[^>]*href="style\.css"[^>]*\/>/, `<style>${css}\n/* プレビュー */ body{margin:1.5em 1em;}</style>`);
     h = h.replace(/((?:src|xlink:href)=")images\/([^"]+)"/g, (_m, attr, name) => {
-      const u = this.urls.get(name.replace(/&amp;/g, '&'));
+      let n = name.replace(/&amp;/g, '&');
+      try { n = decodeURIComponent(n); } catch { /* 符号でない % はそのまま */ }
+      const u = this.urls.get(n);
       return u ? `${attr}${u}"` : `${attr}data:,"`;
     });
     return h;

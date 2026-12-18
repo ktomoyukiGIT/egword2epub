@@ -347,7 +347,7 @@ pub fn render_block(ctx: &mut Context, b: &Block, rp: RenderPos) -> String {
                 let parts: Vec<String> = caption.iter().map(|c| render_inline(ctx, c, cp)).collect();
                 capx = format!("<figcaption>{}</figcaption>", parts.join("<br/>"));
             }
-            format!("<figure class=\"fig\"><img src=\"images/{}\" alt=\"{}\"/>{}</figure>", esc(fname), esc(alt), capx)
+            format!("<figure class=\"fig\"><img src=\"{}\" alt=\"{}\"/>{}</figure>", image_href(fname), esc(alt), capx)
         }
     }
 }
