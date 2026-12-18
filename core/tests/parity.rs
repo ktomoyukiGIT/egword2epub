@@ -84,6 +84,11 @@ fn lines_same_as_python() {
     assert!(n > 5);
 }
 
+fn strip_landmarks(s: &str) -> String {
+    let re = fancy_regex::Regex::new("\n<nav epub:type=\"landmarks\".*?</nav>").unwrap();
+    re.replace_all(s, "").into_owned()
+}
+
 fn norm_opf(s: &str) -> String {
     let id = fancy_regex::Regex::new("<dc:identifier id=\"bookid\">[^<]*</dc:identifier>").unwrap();
     let md = fancy_regex::Regex::new("<meta property=\"dcterms:modified\">[^<]*</meta>").unwrap();
@@ -138,7 +143,8 @@ fn convert_same_as_python() {
             .map(|f| f.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()).collect();
         assert_eq!(files.iter().map(|f| &f[0]).collect::<Vec<_>>(), exp.iter().map(|f| &f[0]).collect::<Vec<_>>(), "ファイル名：{}", label);
         for (a, b) in files.iter().zip(exp.iter()) { assert_eq!(a, b, "{}：{}", label, a[0]); }
-        assert_eq!(book.nav_xhtml, r["nav"].as_str().unwrap(), "nav：{}", label);
+        // 道しるべ（landmarks）は Python 版のあとで足したもの。目次の部分だけを比べる（道しるべは tests/landmarks.rs）
+        assert_eq!(strip_landmarks(&book.nav_xhtml), r["nav"].as_str().unwrap(), "nav：{}", label);
         assert_eq!(norm_opf(&book.opf), norm_opf(r["opf"].as_str().unwrap()), "opf：{}", label);
         assert_eq!(book.css, r["css_out"].as_str().unwrap(), "css：{}", label);
         assert_eq!(warnings_json(&book.warnings), expected_warnings(r), "警告：{}", label);

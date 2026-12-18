@@ -130,8 +130,34 @@ version=\"1.1\" width=\"100%\" height=\"100%\" viewBox=\"0 0 {cw} {ch}\" preserv
     xhtml("表紙", &svg, "cover")
 }
 
-pub fn nav_xhtml(nav: &[NavItem]) -> String {
-    xhtml("目次", &format!("<nav epub:type=\"toc\" id=\"toc\"><h1>目次</h1><ol>{}</ol></nav>", nav_html(nav)), "")
+pub fn nav_xhtml(nav: &[NavItem], files: &[OutputFile], toc_file: Option<&str>) -> String {
+    let toc = format!("<nav epub:type=\"toc\" id=\"toc\"><h1>目次</h1><ol>{}</ol></nav>", nav_html(nav));
+    xhtml("目次", &format!("{}{}", toc, landmarks_html(files, toc_file)), "")
+}
+
+/// 読書アプリの「表紙へ」「本文の初めへ」などに使う道しるべ（landmarks）。画面には出さない。
+/// 目次の道しるべは、本文の中に目次の頁（［＃目次］）があるときだけ（nav.xhtml は spine に入れないので指せない）
+pub fn landmarks_html(files: &[OutputFile], toc_file: Option<&str>) -> String {
+    let mut items = Vec::new();
+    if let Some(c) = files.iter().find(|f| f.kind == "cover") {
+        items.push(format!("<li><a epub:type=\"cover\" href=\"{}\">表紙</a></li>", c.name));
+    }
+    if let Some(t) = toc_file {
+        items.push(format!("<li><a epub:type=\"toc\" href=\"{}\">目次</a></li>", t));
+    }
+    // 本文の初め：目次の頁より後ろの、最初の本文か章扉
+    let after_toc = toc_file.and_then(|t| files.iter().position(|f| f.name == t)).map(|i| i + 1).unwrap_or(0);
+    if let Some(b) = files[after_toc.min(files.len())..].iter().find(|f| f.kind == "text" || f.kind == "opener") {
+        items.push(format!("<li><a epub:type=\"bodymatter\" href=\"{}\">本文</a></li>", b.name));
+    }
+    format!("\n<nav epub:type=\"landmarks\" id=\"landmarks\" hidden=\"\"><h2>道しるべ</h2><ol>{}</ol></nav>", items.join(""))
+}
+
+/// 設定の language を、各ファイルの xml:lang・lang に反映する（雛形は ja で作ってある）
+fn set_lang(x: &str, lang: &str) -> String {
+    if lang == "ja" { return x.to_string(); }
+    let l = esc(lang);
+    x.replacen("xml:lang=\"ja\" lang=\"ja\"", &format!("xml:lang=\"{}\" lang=\"{}\"", l, l), 1)
 }
 
 fn opf_xml(ctx: &Context, files: &[OutputFile], metadata: &str, identifier: &str, modified: &str) -> String {
@@ -214,13 +240,20 @@ pub fn assemble(ctx: &mut Context, mut files: Vec<OutputFile>, nav: Vec<NavItem>
     if ctx.cover.is_some() {
         files.insert(0, OutputFile { name: "cover.xhtml".into(), xhtml: cover_page(ctx), kind: "cover".into() });
     }
+    // 本文の中の目次の頁（［＃目次］を置いた頁のうち、いちばん前のもの）
+    let toc_file = files.iter().find(|f| ctx.toc_files.contains(&f.name)).map(|f| f.name.clone());
+    let lang = get_str(book, "language").filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "ja".into());
+    for f in files.iter_mut() { f.xhtml = set_lang(&f.xhtml, &lang); }
     let identifier = get_str(book, "identifier").filter(|s| !s.is_empty())
         .unwrap_or_else(|| format!("urn:uuid:{}", uuid::Uuid::new_v4()));
     ctx.where_ = "content.opf".into();
     let meta = metadata_xml(book, fallback_title, ctx);
     let opf = opf_xml(ctx, &files, &meta, &identifier, modified);
+    let opf = if lang == "ja" { opf } else {
+        opf.replacen("unique-identifier=\"bookid\" xml:lang=\"ja\"", &format!("unique-identifier=\"bookid\" xml:lang=\"{}\"", esc(&lang)), 1)
+    };
     Book {
-        nav_xhtml: nav_xhtml(&nav), files, nav, opf,
+        nav_xhtml: set_lang(&nav_xhtml(&nav, &files, toc_file.as_deref()), &lang), files, nav, opf,
         css: format!("{}{}", css, if ctx.horizontal { HORIZONTAL_CSS } else { "" }),
         warnings: ctx.warnings.clone(), images: ctx.images.clone(), cover: ctx.cover.clone(),
         src_pages: ctx.src_pages.clone(), src_lines: ctx.src_lines.clone(), encoding: ctx.encoding.clone(),
