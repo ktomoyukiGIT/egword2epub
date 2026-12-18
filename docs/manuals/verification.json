@@ -1,0 +1,1073 @@
+{
+  "date": "2026-12-18",
+  "version": "0.3.1",
+  "commit": "1624778a3bc185eee6e1949e0aaf5bc1b2b87835",
+  "entries": 129,
+  "variants": 85,
+  "results": [
+    {
+      "id": "ruby-explicit",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-implicit",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-postfix",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-left",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-note",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-note-left",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "periodical",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "egword-dots",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-00",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-00",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-01",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-01",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-02",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-02",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-03",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-03",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-04",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-04",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-05",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-05",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-06",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-06",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-07",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-07",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-08",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-08",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-09",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-09",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-10",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-10",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-11",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-11",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-12",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-12",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-13",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "left-13",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-14",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-15",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-16",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-17",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-18",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-19",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-20",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "decoration-21",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "size-sho1",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "size-sho2",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "size-sho3",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "size-dai1",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "size-dai2",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "size-dai3",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "heading-o",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "dogyo-o",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "mado-o",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "heading-naka",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "dogyo-naka",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "mado-naka",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "heading-ko",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功",
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "dogyo-ko",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "mado-ko",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "chapter",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "chapter-image",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "page-break",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "page-recto",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "page-column",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "page-spread",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "form-feed",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "page-center",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "toc",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "body-end",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "indent-line",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "indent-block",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "hanging",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "flush-hanging",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ground",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "raise",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "center",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "start",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "end",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "justify",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "tail-ground",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "chisoroe",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "measure",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "compound",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "box-block",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "horizontal",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "separator-0",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "separator-1",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "separator-2",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "separator-3",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "figure",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "figure-caption",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "figure-standard",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "caption-block",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "cover",
+      "page": "cover.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "inline-image",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "image-gaiji",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "gaiji-unicode",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "gaiji-jis",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "iteration",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "accent",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "kaeriten",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "okurigana",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "warichu",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [
+        "変換成功・警告0件・XMLとリンク検査成功"
+      ],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "correction",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "mama",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "footnote-egword",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "endnote-egword",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "footnote-id",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "endnote-id",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "note-format-0",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "note-format-1",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "note-format-2",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "note-format-3",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "note-format-4",
+      "page": "p002.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "list",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "list-ordered",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "table",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "table-header",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "reference",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "external-link",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "autolink",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "autolink-mail",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "autolink-x",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "bad-unknown",
+      "page": "p001.xhtml",
+      "warning": "警告 1 件（変換は済んでいます）：\n  p001.xhtml：未対応の注記を取り除いた：［＃未定義の装飾］",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "bad-gaiji",
+      "page": "p001.xhtml",
+      "warning": "警告 1 件（変換は済んでいます）：\n  p001.xhtml：外字注記を〓にした（U+ の符号位置も、表にある JIS の面区点番号もない）：※［＃「不明な字」、第4水準2-94-94］",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "bad-ruby",
+      "page": "p001.xhtml",
+      "warning": "警告 1 件（変換は済んでいます）：\n  p001.xhtml：「にんにく《ガーリック》」はルビにしていない。漢字以外にルビを付けるときは「｜にく…《ガーリック》」のように｜で範囲を示し、誌名なら《《ガーリック》》と書く",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "bad-table",
+      "page": "p001.xhtml",
+      "warning": "警告 1 件（変換は済んでいます）：\n  p001.xhtml：表の行ごとの列（タブで区切ったもの）の数がそろっていないので、表にしなかった",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "bad-note",
+      "page": "p001.xhtml",
+      "warning": "警告 1 件（変換は済んでいます）：\n  -：注参照「missing」の注の本文（［＃ここから脚注：missing］など）がない（取り除いた）",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "bad-image",
+      "page": "p001.xhtml",
+      "warning": "警告 1 件（変換は済んでいます）：\n  p001.xhtml：画像が見つからない：missing.png",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    }
+  ]
+}

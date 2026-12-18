@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" width="640" height="440" role="img" aria-label="庭の小道と紫陽花の模式図">
+<rect width="640" height="440" fill="#edf3e9"/><path d="M210 440Q430 280 300 0H400Q530 270 360 440" fill="#d9c8a6"/>
+<g fill="#7e9b76"><ellipse cx="120" cy="130" rx="95" ry="65"/><ellipse cx="520" cy="170" rx="90" ry="90"/><ellipse cx="160" cy="340" rx="110" ry="70"/></g>
+<g fill="#8a92bd" stroke="#f7f8fc" stroke-width="2"><circle cx="100" cy="100" r="23"/><circle cx="130" cy="110" r="23"/><circle cx="112" cy="135" r="23"/><circle cx="500" cy="160" r="27"/><circle cx="535" cy="155" r="27"/><circle cx="520" cy="188" r="27"/><circle cx="130" cy="325" r="25"/><circle cx="160" cy="325" r="25"/><circle cx="145" cy="352" r="25"/></g>
+<g fill="#f8fbff"><circle cx="130" cy="92" r="4"/><circle cx="508" cy="175" r="4"/><circle cx="145" cy="332" r="4"/></g>
+</svg>

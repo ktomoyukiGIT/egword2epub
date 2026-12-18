@@ -1,0 +1,29 @@
+writing_mode = "vertical"
+autolink = ["url", "mail"]
+
+[book]
+title = "朝の庭"
+title_file_as = "あさのにわ"
+language = "ja"
+identifier = "urn:uuid:e061f393-72ac-4f49-8fd7-1a7e28827bc4"
+publisher = "庭の記録室"
+date = "2026-12-18"
+description = "egword2EPUBの操作練習用の創作"
+
+[[book.creators]]
+name = "庭野 記録"
+role = "aut"
+file_as = "にわのきろく"
+
+[notes.footnote]
+format = "※1"
+label = "脚注"
+heading_lines = []
+
+[notes.endnote]
+format = "[1]"
+label = "文末注"
+heading_lines = []
+
+[colophon]
+lines = ["本書は操作練習用の創作です。"]

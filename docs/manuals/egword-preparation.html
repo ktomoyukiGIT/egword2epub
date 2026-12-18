@@ -1,0 +1,333 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜egword Universal 2 事前編集ガイド</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 03</p><nav aria-label="章目次"><a href="#chapter-1">01　この文書の使い方</a><a href="#chapter-2">02　最初に制作物を分ける</a><a href="#chapter-3">03　何が残り、何を付け直すか</a><a href="#chapter-4">04　段落と改ページを整える</a><a href="#chapter-5">05　ルビは親文字の範囲まで確認する</a><a href="#chapter-6">06　傍点・縦中横・文字装飾</a><a href="#chapter-7">07　脚注・文末注の推奨設定</a><a href="#chapter-8">08　注の並びを壊さず受け渡す</a><a href="#chapter-9">09　図版・表・目次の準備</a><a href="#chapter-10">10　テキストを書き出す</a><a href="#chapter-11">11　書き出し直後の点検</a><a href="#chapter-12">12　再書き出し・改訂の手順</a><a href="#chapter-13">13　小さな試験原稿で確認する</a><a href="#chapter-14">14　引き渡しチェックリスト</a><a href="#chapter-15">15　参照した資料</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egwordUniversal2_事前編集ガイド.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 03</div><p class="product">egword2EPUB</p><h1>egword Universal 2 事前編集ガイド</h1><p class="edition">0.3.1 ｜ 2026.12.18</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egwordUniversal2_事前編集ガイド.pdf">印刷用PDF</a><a href="egword-preparation.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　この文書の使い方</a><a href="#chapter-2">02　最初に制作物を分ける</a><a href="#chapter-3">03　何が残り、何を付け直すか</a><a href="#chapter-4">04　段落と改ページを整える</a><a href="#chapter-5">05　ルビは親文字の範囲まで確認する</a><a href="#chapter-6">06　傍点・縦中横・文字装飾</a><a href="#chapter-7">07　脚注・文末注の推奨設定</a><a href="#chapter-8">08　注の並びを壊さず受け渡す</a><a href="#chapter-9">09　図版・表・目次の準備</a><a href="#chapter-10">10　テキストを書き出す</a><a href="#chapter-11">11　書き出し直後の点検</a><a href="#chapter-12">12　再書き出し・改訂の手順</a><a href="#chapter-13">13　小さな試験原稿で確認する</a><a href="#chapter-14">14　引き渡しチェックリスト</a><a href="#chapter-15">15　参照した資料</a></div><p>紙の原稿と電子版の原稿を、確実に受け渡すために。</p>
+<p>対象：egword2EPUB 0.3.1 ／ egword Universal 2 2.4.7同梱ヘルプを参照 ／ 2026年12月18日版。</p>
+<h2 id="chapter-1">01　この文書の使い方</h2>
+<p>このガイドは、egword Universal 2で原稿を整え、テキストに書き出してegword2EPUBへ渡すための手引きです。物書堂の公式マニュアルの代わりではなく、電子書籍化に必要な項目をまとめています。</p>
+<p>egword側のメニュー名・操作は2.4.7同梱ヘルプ、変換の仕様は現行のRustコアとテストを照合しました。すべての設定の組み合わせをegwordの実画面で操作・書き出しした記録ではありません。お使いの版の画面が異なる場合は「ヘルプ」で該当項目を確認し、本書末尾の小さな試験原稿で出力を確かめてください。</p>
+<p>egwordの主要機能は物書堂の<a href="https://www.monokakido.jp/ja/mac/egworduniversal2/spec.html">公式機能一覧</a>でも確認できます。</p>
+<h2 id="chapter-2">02　最初に制作物を分ける</h2>
+<p>egwordの原稿を正本として保存し、紙の仕上がりはPDFで保管します。その後、原稿をテキスト化し、EPUB向けの注記を付けた別ファイルを作ります。</p>
+<pre><code class="language-text">作品/
+  01-egword/       原稿と紙面確認用PDF
+  02-export/       egwordから書き出したままの本文.txt
+  03-epub-source/  注記済み本文.txt、book.toml、book.css
+  04-images/       cover.jpg、ch01.jpg、fig01.png
+  05-delivery/     完成.epub、確認記録
+</code></pre>
+<p>フォルダ名は一例です。重要なのは、注記済みテキストをegwordの再書き出しで上書きしないことです。egword原稿へ直接<code>［＃章：…］</code>などを書けば、その記号は紙のPDFにも印字されます。紙用と共通の原稿には、EPUB専用注記を後から加える運用を勧めます。</p>
+<h2 id="chapter-3">03　何が残り、何を付け直すか</h2>
+<table>
+<thead>
+<tr>
+<th>egwordの情報</th>
+<th>テキスト経由の扱い</th>
+<th>作業</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>本文の文字・段落</td>
+<td>基本となる入力</td>
+<td>欠落や余分な改行を照合</td>
+</tr>
+<tr>
+<td>ルビ</td>
+<td><code>漢字《よみ》</code>等を解釈</td>
+<td>対象範囲を点検し、必要なら<code>｜</code>を補う</td>
+</tr>
+<tr>
+<td>傍点</td>
+<td><code>《﹅…》</code>で出たものを解釈</td>
+<td>点数と対象範囲を点検</td>
+</tr>
+<tr>
+<td>脚注・文末注</td>
+<td>参照番号と末尾の注本文を解釈</td>
+<td>書式・連番設定を合わせる</td>
+</tr>
+<tr>
+<td>改ページ・セクションの区切り</td>
+<td>改ページ記号として出たものを区切りに利用</td>
+<td>必要な章の分割かを確認</td>
+</tr>
+<tr>
+<td>太字・斜体・文字サイズ・色・書体</td>
+<td>プレーンテキストの文字属性としては残らない</td>
+<td>対応注記やCSSで再指定</td>
+</tr>
+<tr>
+<td>段落インデント・余白・揃え・段組</td>
+<td>紙面の段落設定をそのまま再現しない</td>
+<td>字下げ・字上げ・横組み等を注記で指定</td>
+</tr>
+<tr>
+<td>見出しスタイル</td>
+<td>文字が残ってもEPUBの章指定にはならない</td>
+<td>見出し・章の注記を付ける</td>
+</tr>
+<tr>
+<td>画像・図形・表</td>
+<td>テキストに画像や表構造は保持されない</td>
+<td>画像を別に用意。表はタブ区切りで組み直す</td>
+</tr>
+<tr>
+<td>紙の目次・索引・ページ参照</td>
+<td>紙の頁番号・リンクはEPUBに適さない</td>
+<td>電子版の目次・参照リンクを作る</td>
+</tr>
+<tr>
+<td>ヘッダ・フッタ・ノンブル</td>
+<td>紙面の位置や番号は引き継がない</td>
+<td>電子版本文へ必要な内容だけ移す</td>
+</tr>
+<tr>
+<td>変更履歴・編集用コメント</td>
+<td>校正の意味は自動では整理しない</td>
+<td>正本側で採否を確定してから書き出す</td>
+</tr>
+</tbody></table>
+<p>公式ヘルプ「テキストファイルに書き出す」は、図形・表や文字のサイズ・色・書体が失われることを説明しています。紙面の見た目をテキストで完全保存する形式ではありません。</p>
+<h2 id="chapter-4">04　段落と改ページを整える</h2>
+<p>文章の折り返しはegwordに任せ、画面や紙の行末ごとにReturnを押さないようにします。文の途中の不要な改行は、EPUBで不自然な段落になります。引用・詩・会話で意図した改行は残します。</p>
+<p>全角空白による段落の一字下げを残すか、EPUB側で注記に統一するか決めます。全角空白と字下げ注記を重ねた場合は、意図より深く下がることがあります。空白やタブを大量に並べて署名・日付・章題の位置を合わせる方法は、画面幅が変わるEPUBには適しません。</p>
+<p>紙の都合で入れた空行・改ページと、内容上必要な章の切れ目を区別します。改ページ記号はEPUBの区切りになりますが、紙と同じ偶数・奇数ページや見開きを作る保証はありません。改丁・改段・改見開きの注記も、このアプリでは通常の改ページとして扱います。</p>
+<p>セクションは章ごとの管理や注番号の振り直しに使えます。セクションの名称やレイアウト設定が、EPUBの章名・目次へ自動移行するわけではありません。章と見出しの一覧を別に控えておくと、書き出し後の指定が容易です。</p>
+<h2 id="chapter-5">05　ルビは親文字の範囲まで確認する</h2>
+<p>egwordでは対象を選択して「書体 → ルビ…」を開き、テキストインスペクタの「ルビ」欄へ読みを入力します。公式ヘルプでは⌘Shift+Rです。egword2EPUBのルビ操作は⌘Rなので、両者を混同しないでください。</p>
+<p>書き出し後に、読む範囲と親文字が合っているか確認します。egwordで読みの文字列が正しくても、テキストから範囲を推定するときに補助記号が必要な場合があります。</p>
+<table>
+<thead>
+<tr>
+<th>書き出し後の例</th>
+<th>判断・修正</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>紫陽花《あじさい》</code></td>
+<td>直前の連続する漢字へルビ</td>
+</tr>
+<tr>
+<td><code>取り扱い《とりあつかい》</code></td>
+<td><code>｜取り扱い《とりあつかい》</code>で範囲を明示</td>
+</tr>
+<tr>
+<td><code>にんにく《ガーリック》</code></td>
+<td><code>｜にんにく《ガーリック》</code>にする</td>
+</tr>
+<tr>
+<td><code>新東京《とうきょう》</code>で東京だけを読む</td>
+<td><code>新｜東京《とうきょう》</code>にする</td>
+</tr>
+<tr>
+<td><code>《誌名》</code>を括弧として残したい</td>
+<td><code>《《誌名》》</code>にしてルビと区別</td>
+</tr>
+</tbody></table>
+<p>全角<code>｜</code>を使います。半角の縦棒<code>|</code>は同じ記号ではありません。egwordで指定したルビ位置・肩付き・細かな均等配置は、EPUBで同じにならないことがあります。モノルビとグループルビは、実際の書き出し結果で分割を点検します。</p>
+<h2 id="chapter-6">06　傍点・縦中横・文字装飾</h2>
+<p>egwordでは「書体 → 傍点」から付けられます。書き出しに<code>たしか《﹅﹅﹅》</code>のような形が含まれていると、点の数に応じて直前の文字を傍点にします。文字数が合わない場合、対象がずれたり警告になったりします。</p>
+<p>EPUB用の編集で範囲を明示したいときは、<code>たしか［＃「たしか」に傍点］</code>のように書き換えられます。白丸・三角などの種類を保ちたい場合は、書き出された点だけに頼らず、対応する傍点注記へ置き換えて結果を確認します。</p>
+<p>紙の縦中横・太字・斜体・上付き・下付き・罫囲みの設定は、必要な箇所を一覧にしておき、テキスト化後に付け直します。例は<code>12［＃「12」は縦中横］</code>、<code>H2［＃「2」は下付き小文字］O</code>です。本文中の注番号は変換時に自動で縦中横になります。</p>
+<h2 id="chapter-7">07　脚注・文末注の推奨設定</h2>
+<p>最も重要な準備です。egwordでは「ファイル → レイアウト設定… → 注」を開き、「脚注」「文末注」をそれぞれ設定します。番号の種類と番号書式は別の項目です。</p>
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>推奨・対応範囲</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>脚注の番号</td>
+<td>算用数字。既定の対応書式は<code>※1</code></td>
+</tr>
+<tr>
+<td>文末注の番号</td>
+<td>算用数字。既定の対応書式は<code>[1]</code></td>
+</tr>
+<tr>
+<td>代替書式</td>
+<td><code>＊1</code>・<code>注1</code>・<code>1]</code>も対応。EPUBの設定も同じ書式にする</td>
+</tr>
+<tr>
+<td>使わない書式</td>
+<td><code>(1)</code>・<code>1)</code>・番号だけ。箇条書きと区別できない</td>
+</tr>
+<tr>
+<td>番号の種類</td>
+<td>漢数字・イロハ・ローマ数字を避け、算用数字にする</td>
+</tr>
+<tr>
+<td>連番</td>
+<td>文書全体、またはセクションごと</td>
+</tr>
+<tr>
+<td>避ける連番</td>
+<td>脚注の「ページごとに連番を振り直す」</td>
+</tr>
+<tr>
+<td>脚注と文末注の区別</td>
+<td>違う番号書式にする。同一書式では変換を停止</td>
+</tr>
+</tbody></table>
+<p>脚注は「挿入 → 脚注」、文末注は「挿入 → 文末注」から作ります。紙上の番号を本文へ手入力するだけでは、egwordの注機能にはなりません。正本では注機能を使い、書き出したテキストで参照と本文を照合します。</p>
+<p>注番号を削除すると注本文も削除され、他の番号が変わることがあります。注の追加・削除後はテキストを再出力し、旧テキストの番号だけを手直しして済ませないようにします。</p>
+<h2 id="chapter-8">08　注の並びを壊さず受け渡す</h2>
+<p>書き出し後は、本文の参照と、区切りの末尾にある注本文が対になります。</p>
+<pre><code class="language-text">［＃章：第一章］
+　庭の観察※1。出典は別の記録[1]。
+※1 観察した時間は午前六時。
+[1] 参考資料についての説明。
+この行も文末注の続きです。
+［＃改ページ］
+［＃章：第二章］
+　次の日の観察※1。
+※1 二章の脚注。
+</code></pre>
+<p>参照番号の前の<code>※</code>などの記号、番号、注本文の前の半角または全角空白を保ちます。行頭の注開始記号を検出すると、それ以後を注の並びとして読みます。注本文の後ろに通常の本文をつなげると、その続きとして取り込まれます。</p>
+<p>番号は同じ系統の同番号に結びつき、後方に対応する注の並びがあればそちらを使います。セクションごとに番号を振り直す場合、各セクションの本文と注の順序・区切りを保つことが必要です。異なるセクションの注を一つの並びに集めると、同じ番号が衝突します。</p>
+<p>文書末尾の文末注セクションへ複数セクション分を集める場合は、文書全体の連番を勧めます。公式ヘルプでは、文末注の表示位置には最終段落の次、次のページ、文末注セクションがあります。紙面でどこへ表示するかと、テキストとしてどの順に書き出されるかは、書き出し後に確認してください。</p>
+<p>注の前に「＊訳注」などの見出しが書き出される場合は、設定TOMLの<code>heading_lines</code>へ登録できます。</p>
+<pre><code class="language-toml">[notes.footnote]
+format = &quot;※1&quot;
+label = &quot;脚注&quot;
+heading_lines = [&quot;＊訳注&quot;]
+
+[notes.endnote]
+format = &quot;[1]&quot;
+label = &quot;文末注&quot;
+</code></pre>
+<p><code>heading_lines</code>にした行は注の開始を示し、出力から除かれます。普通の本文にも使う一般的な語を登録しないでください。</p>
+<h2 id="chapter-9">09　図版・表・目次の準備</h2>
+<p>画像・図形・表はプレーンテキストから復元できません。紙の原稿中の位置と画像名を記録し、元画像を別に用意します。egwordの図形を画像にする場合は、同梱ヘルプの画像書き出しの手順も確認してください。PDFの頁全体を本文の代わりに画像へ置き換えると、リフロー本文としては読めなくなります。</p>
+<table>
+<thead>
+<tr>
+<th>紙面の要素</th>
+<th>電子版の準備</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>表紙</td>
+<td>画像一枚と、必要ならEPUBの書誌情報を別途設定</td>
+</tr>
+<tr>
+<td>章扉</td>
+<td>画像名と目次用題名の対応を記録</td>
+</tr>
+<tr>
+<td>挿絵</td>
+<td>一意の画像名、本文内の挿入位置、説明文を記録</td>
+</tr>
+<tr>
+<td>表</td>
+<td>セルの内容をタブ区切りで整理。列数を揃える</td>
+</tr>
+<tr>
+<td>紙の自動目次</td>
+<td>電子版の章・見出しから作り直す</td>
+</tr>
+<tr>
+<td>「○頁参照」</td>
+<td>意味の分かる文言と参照先IDのリンクへ変更</td>
+</tr>
+</tbody></table>
+<p>例として、画像挿入位置に「図1：雨上がりの庭」と文字で控え、注記工程で<code>［＃図（fig01.png）入る：雨上がりの庭］</code>に置き換える方法があります。控えを本文に残したまま配布しないよう、完成確認時に検索します。</p>
+<h2 id="chapter-10">10　テキストを書き出す</h2>
+<ol>
+<li>egword原稿を保存します。「書き出し」は原稿自体の保存とは別です。</li>
+<li>図形の編集状態なら本文編集に戻ります。</li>
+<li>「ファイル → 書き出し…」を選びます。</li>
+<li>「形式」で「テキスト形式」を選びます。</li>
+<li>「エンコーディング」は「Unicode (UTF-8)」を推奨します。</li>
+<li>「改行コード」は「Mac OS X/Unix (LF)」を推奨します。</li>
+<li>書き出したままの保存先へ、新しい名前で保存します。</li>
+<li>egword2EPUBで開き、冒頭だけでなく末尾と各セクションも確認します。</li>
+</ol>
+<p>Shift_JISは旧原稿との互換に必要なときに使います。現行コアはBOM付きUTF-16も読みますが、制作の受け渡しをUTF-8に統一すると扱いやすくなります。特殊文字・異体字・絵文字を含む原稿は、書き出し後の欠落や代替文字も点検してください。</p>
+<h2 id="chapter-11">11　書き出し直後の点検</h2>
+<table>
+<thead>
+<tr>
+<th>確認</th>
+<th>合格の目安</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>冒頭・末尾</td>
+<td>書き出したい範囲が入っている</td>
+</tr>
+<tr>
+<td>セクション</td>
+<td>各章と注が想定した順で並ぶ</td>
+</tr>
+<tr>
+<td>段落</td>
+<td>紙の行幅による余分な改行がない</td>
+</tr>
+<tr>
+<td>ルビ</td>
+<td>読みが残り、親文字の範囲が正しい</td>
+</tr>
+<tr>
+<td>傍点</td>
+<td>点の数と対象の長さが合う</td>
+</tr>
+<tr>
+<td>脚注・文末注</td>
+<td>参照と注本文の数、番号、順序が合う</td>
+</tr>
+<tr>
+<td>画像・表</td>
+<td>別データと挿入位置の控えがある</td>
+</tr>
+<tr>
+<td>目次・頁参照</td>
+<td>紙の頁番号が電子版へ残っていない</td>
+</tr>
+<tr>
+<td>編集用の文字</td>
+<td>コメント・仮置き・伏字の採否が確定している</td>
+</tr>
+</tbody></table>
+<p>egword2EPUBの「調べる」と「校正の指摘も出す」で補助的に調べます。警告がない場合でも、書き出し時に失われた画像や文字属性のすべてを検出することはできません。</p>
+<h2 id="chapter-12">12　再書き出し・改訂の手順</h2>
+<p>egword原稿の修正内容が、すでに注記したテキストへ自動同期される機能はありません。次の順で差分を扱います。</p>
+<ol>
+<li>修正前のegword原稿、書き出し直後のテキスト、注記済みテキストを保管します。</li>
+<li>egword側で本文を直して保存し、別の新規ファイルへ書き出します。</li>
+<li>修正前後の「書き出したまま」のテキストを比較し、本文の変更箇所を把握します。</li>
+<li>変更が小さければ、注記済みテキストへ本文差分を反映します。ルビ・注番号・図の位置への影響も確認します。</li>
+<li>大きな改訂なら、新しい書き出しへ注記を付け直し、以前の注記一覧を参照します。</li>
+<li>TOMLの識別子を保持し、必要な発行日・説明・奥付を更新します。</li>
+<li>新しいEPUBを出力し、目次・注・内部リンクを含めて再確認します。</li>
+</ol>
+<p>機械的に行番号だけで注記を戻すと、改行や章の追加で位置がずれます。注記対象の本文と前後の文脈で確認します。注番号が変わったときは注本文だけでなく全参照を照合します。</p>
+<h2 id="chapter-13">13　小さな試験原稿で確認する</h2>
+<p>本番前に、egwordで次の内容を含む短い文書を作ります。注は実際の「挿入 → 脚注」「挿入 → 文末注」で作り、ルビ・傍点は書体メニューから付けます。</p>
+<ul>
+<li>漢字だけの語と、かなを含む語にルビを付ける。</li>
+<li>三文字に傍点を付ける。</li>
+<li>脚注を一つ、文末注を一つ付ける。</li>
+<li>改ページを入れ、二つ目のセクションを作る。</li>
+<li>セクションごとの連番を使うなら二つ目にも注を入れる。</li>
+<li>図と短い表、見出しを入れる。</li>
+</ul>
+<p>UTF-8・LFで書き出し、ルビ、傍点、注の参照・本文、改ページ記号、章の順を確認します。画像と表は別に組み直すことも、この時点で確認できます。この試験の結果を保存しておくと、egwordの更新後や別の担当者へ渡すときの比較材料になります。</p>
+<h2 id="chapter-14">14　引き渡しチェックリスト</h2>
+<ul>
+<li><input disabled="" type="checkbox"> egword原稿を保存し、紙面確認用PDFも保管した。</li>
+<li><input disabled="" type="checkbox"> テキストの書き出し先を注記済み原稿と分けた。</li>
+<li><input disabled="" type="checkbox"> UTF-8・LFを基本とし、特殊文字を確認した。</li>
+<li><input disabled="" type="checkbox"> 本文の段落・章・セクションの順を確認した。</li>
+<li><input disabled="" type="checkbox"> ルビの対象範囲と傍点の点数を確認した。</li>
+<li><input disabled="" type="checkbox"> 注は算用数字で、脚注と文末注が別書式になっている。</li>
+<li><input disabled="" type="checkbox"> ページごとの注番号の振り直しを使っていない。</li>
+<li><input disabled="" type="checkbox"> セクションごとの注番号が、対応する注の並びと合っている。</li>
+<li><input disabled="" type="checkbox"> 図版の元データ、名前、挿入位置、説明が揃っている。</li>
+<li><input disabled="" type="checkbox"> 表、見出し、太字、縦中横など、付け直す箇所を把握した。</li>
+<li><input disabled="" type="checkbox"> 電子版の目次・参照・奥付を作る準備ができた。</li>
+<li><input disabled="" type="checkbox"> 改訂時の本文差分と注記の反映方法を決めた。</li>
+</ul>
+<h2 id="chapter-15">15　参照した資料</h2>
+<p>egword Universal 2 2.4.7同梱ヘルプの、911「テキストファイルに書き出す」、863「文字にふりがなをつける（ルビ）」、553「文字に傍点や囲みをつける」、840「脚注・文末注番号を挿入する」、639「脚注・文末注番号の採番方法を変更する」、795「脚注・文末注番号の種類を変更する」、594「脚注・文末注の配置場所を変更する」、798「脚注・文末注のテキストを編集する」、659「脚注・文末注を削除する」、931「セクションとは」を参照しました。ヘルプの画像や本文をそのまま転載していません。</p>
+<p>変換側は<code>core/src/convert.rs</code>、<code>notes.rs</code>、<code>context.rs</code>、<code>inline.rs</code>、<code>explicit_notes.rs</code>、<code>structure.rs</code>と、<code>core/tests/egword_notes.rs</code>等を照合しています。注記そのものの一覧・実変換結果は<a href="annotation-reference.html">対応注記リファレンス</a>、検証範囲は<a href="verification.html">検証記録</a>にあります。</p>
+<footer>egword2EPUB 0.3.1 ｜ 原稿から、一冊へ。<br>2026年12月18日版</footer></main></body></html>

@@ -1,0 +1,9 @@
+writing_mode = "vertical"
+[notes.footnote]
+format = "[1]"
+[notes.endnote]
+format = "none"
+
+[book]
+title = "注記の検証例"
+identifier = "urn:uuid:f5d6faaa-e376-40f2-8cd1-0b42d73b7e18"

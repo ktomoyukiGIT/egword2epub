@@ -1,0 +1,5 @@
+［＃章：検証例］
+［＃ここから横組み］
+Morning garden.
+A quiet path.
+［＃ここで横組み終わり］
