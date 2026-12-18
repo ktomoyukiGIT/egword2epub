@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Egword2EPUB のアイコン（このアプリのために作ったもの。MIT License に含む）。
+       姉妹アプリ（tomBinder・SoraEPUB）と同じ作り：角の丸い四角に、平らな図柄。
+       縦書きの本文と、その下の脚注（区切りの線と小さな行）、赤い注の印。 -->
+  <!-- 角の丸い四角（Mac の大きさの決まりに合わせて、まわりを 100 空ける） -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#24477A"/>
+  <!-- 紙 -->
+  <rect x="262" y="214" width="500" height="596" rx="28" fill="#F6F0E6"/>
+  <!-- 縦書きの本文 -->
+  <g stroke="#3D4452" stroke-width="42" stroke-linecap="round">
+    <line x1="668" y1="292" x2="668" y2="590"/>
+    <line x1="578" y1="292" x2="578" y2="590"/>
+    <line x1="488" y1="292" x2="488" y2="470"/>
+    <line x1="398" y1="292" x2="398" y2="590"/>
+  </g>
+  <!-- 本文の注の印 -->
+  <circle cx="620" cy="300" r="17" fill="#C0392B"/>
+  <!-- 脚注の区切り -->
+  <line x1="330" y1="650" x2="694" y2="650" stroke="#3D4452" stroke-width="12" stroke-linecap="round"/>
+  <!-- 脚注 -->
+  <circle cx="668" cy="700" r="14" fill="#C0392B"/>
+  <g stroke="#7A8090" stroke-width="24" stroke-linecap="round">
+    <line x1="628" y1="694" x2="628" y2="752"/>
+    <line x1="578" y1="694" x2="578" y2="752"/>
+    <line x1="528" y1="694" x2="528" y2="730"/>
+  </g>
+</svg>
