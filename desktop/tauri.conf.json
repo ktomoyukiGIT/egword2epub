@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Egword2EPUB",
+  "productName": "egword2EPUB",
   "version": "0.3.3",
   "identifier": "jp.tomoyuki.egword2epub",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Egword2EPUB",
+        "title": "egword2EPUB",
         "width": 1320,
         "height": 860,
         "minWidth": 900,

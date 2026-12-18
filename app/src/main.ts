@@ -1,4 +1,4 @@
-// Egword2EPUB：原稿のエディタ・縦書きプレビュー・EPUB の書き出し（デスクトップとブラウザで同じ画面）
+// egword2EPUB：原稿のエディタ・縦書きプレビュー・EPUB の書き出し（デスクトップとブラウザで同じ画面）
 import { EditorView } from '@codemirror/view';
 import { isolateHistory, redo, undo } from '@codemirror/commands';
 import { findNext, findPrevious, openSearchPanel, searchPanelOpen } from '@codemirror/search';
@@ -66,7 +66,7 @@ function setStatus(msg: string, bad = false) {
 
 function updateTitle() {
   const name = doc?.name ?? '新しいテキスト';
-  document.title = `${dirty ? '● ' : ''}${name} — Egword2EPUB`;
+  document.title = `${dirty ? '● ' : ''}${name} — egword2EPUB`;
   $('doc-name').textContent = name;
   $('doc-name').classList.toggle('dirty', dirty);
 }
@@ -842,7 +842,7 @@ function quitApp() {
 }
 
 async function about() {
-  await message('Egword2EPUB', `バージョン ${core.version()}（${platform.kind === 'desktop' ? 'アプリ' : 'ブラウザ'}版）\n\n` +
+  await message('egword2EPUB', `バージョン ${core.version()}（${platform.kind === 'desktop' ? 'アプリ' : 'ブラウザ'}版）\n\n` +
     'egword Universal 2 の書き出しテキストから、脚注・文末注つきの縦書き EPUB3 を作ります。\n注記の書き方は SoraEPUB・tomBinder と共通です。');
 }
 
@@ -889,8 +889,8 @@ const COMMANDS: Record<string, Command> = {
   'view.appearance': { label: '表示の設定…', run: editAppearance, key: 'Mod-,' },
   'help.manual': { label: '制作ガイド集（操作マニュアル・注記リファレンス）', run: () => platform.openExternal(URL_MANUAL) },
   'help.docs': { label: '注記の一覧（ウェブ）', run: () => platform.openExternal(URL_DOCS) },
-  'help.home': { label: 'Egword2EPUB の説明（ウェブ）', run: () => platform.openExternal(URL_HOME) },
-  'help.about': { label: 'Egword2EPUB について', run: about },
+  'help.home': { label: 'egword2EPUB の説明（ウェブ）', run: () => platform.openExternal(URL_HOME) },
+  'help.about': { label: 'egword2EPUB について', run: about },
 };
 
 /** ブラウザでは ⌘N などがブラウザの命令なので、アプリでだけ使う */
@@ -1153,7 +1153,7 @@ async function main() {
   updateSettingsBar();
   renderProblems();
   showTab('edit');
-  $('version').textContent = `egword2epub ${core.version()}（${platform.kind === 'desktop' ? 'アプリ' : 'ブラウザ'}版）`;
+  $('version').textContent = `egword2EPUB ${core.version()}（${platform.kind === 'desktop' ? 'アプリ' : 'ブラウザ'}版）`;
   setStatus('テキストを開くか、ここに書き始めてください。注記は左の一覧から入れられます。');
   await restore();
   // デスクトップ版：窓を閉じる前に確かめる

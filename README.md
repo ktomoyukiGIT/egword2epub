@@ -1,9 +1,9 @@
-# Egword2EPUB
+# egword2EPUB
 
 **詳しい資料：［[操作マニュアル](docs/manuals/user-manual.md)］［[対応注記リファレンス](docs/manuals/annotation-reference.md)］［[egword Universal 2 事前編集ガイド](docs/manuals/egword-preparation.md)］**
 HTML・PDF・練習原稿・注記対応CSVは、[制作ガイド集](docs/manuals/README.md)にまとめています（[ウェブで読む](https://ktomoyukigit.github.io/egword2epub/manuals/)）。
 
-<p align="center"><img src="desktop/icons/src/icon.svg" width="200" alt="Egword2EPUB のアイコン（縦書きの本文と脚注）"></p>
+<p align="center"><img src="desktop/icons/src/icon.svg" width="200" alt="egword2EPUB のアイコン（縦書きの本文と脚注）"></p>
 
 **egword の書き出しテキストから、縦書きの EPUB3 を作るアプリです。** egword で編集した原稿を、そのまま EPUB に持っていけます。
 
@@ -60,8 +60,8 @@ HTML・PDF・練習原稿・注記対応CSVは、[制作ガイド集](docs/manua
 
 GitHub の「Actions」→「build」の実行結果の「Artifacts」に、Mac（Intel と Apple Silicon の両方で動くもの）・Windows・Linux のアプリがあります（落とすには GitHub へのログインが要ります）。署名していないので、初めて開くときに確認が出ます。
 
-- Mac：zip を展開し、`Egword2EPUB.app` を「アプリケーション」に移します。「開発元を確認できない」と出たら、Finder で右クリック→「開く」。それでも開けないときは、ターミナルで `xattr -cr /Applications/Egword2EPUB.app` を実行します。
-- Windows：`Egword2EPUB.exe` を好きな場所に置いて開きます。「Windows によって PC が保護されました」と出たら、「詳細情報」→「実行」。
+- Mac：zip を展開し、`egword2EPUB.app` を「アプリケーション」に移します。「開発元を確認できない」と出たら、Finder で右クリック→「開く」。それでも開けないときは、ターミナルで `xattr -cr /Applications/egword2EPUB.app` を実行します。
+- Windows：`egword2EPUB.exe` を好きな場所に置いて開きます。「Windows によって PC が保護されました」と出たら、「詳細情報」→「実行」。
 - Linux：展開して `./egword2epub` で起動します（WebKitGTK 4.1 が要ります）。
 
 ### Mac のアプリ
@@ -84,7 +84,7 @@ GitHub の「Actions」→「build」の実行結果の「Artifacts」に、Mac�
    ./build_mac.sh
    ```
 
-   初めては 5〜15 分ほどかかります。`build/Egword2EPUB.app` ができるので、「アプリケーション」フォルダに移して使ってください。自分の Mac で組み立てたアプリなので、開発元の確認の画面は出ません。
+   初めては 5〜15 分ほどかかります。`build/egword2EPUB.app` ができるので、「アプリケーション」フォルダに移して使ってください。自分の Mac で組み立てたアプリなので、開発元の確認の画面は出ません。
 
    ソースを変えて画面を作り直したときは、先に下の「開発」の手順で `app/dist/` を作り直してから、もう一度 `./build_mac.sh` を実行してください。`app/dist/` がないと、ここで止まります。
 
@@ -97,7 +97,7 @@ Windows 10・11 で組み立てられます。
 3. Rust を入れます。[rustup のページ](https://www.rust-lang.org/ja/tools/install)から `rustup-init.exe` を落として実行し、聞かれたら Enter を押します（既定のまま入れます）。
 4. 展開したフォルダの `build_windows.bat` をダブルクリックします。
 
-   初めては 5〜15 分ほどかかります。`build\Egword2EPUB.exe` ができるので、好きな場所に置いて、ダブルクリックで起動します。テキストの「プログラムから開く」で選べば、そのテキストを開いて起動します。
+   初めては 5〜15 分ほどかかります。`build\egword2EPUB.exe` ができるので、好きな場所に置いて、ダブルクリックで起動します。テキストの「プログラムから開く」で選べば、そのテキストを開いて起動します。
 
 画面の表示には WebView2 を使います。Windows 10・11 には初めから入っています。入っていないと言われたときは、[WebView2 Runtime](https://developer.microsoft.com/ja-jp/microsoft-edge/webview2/) の「Evergreen Bootstrapper」を入れてください。
 
@@ -132,7 +132,7 @@ Rust を前から入れていた場合は、`rustup default stable-msvc` で MSV
    ./build_linux.sh
    ```
 
-   初めては 5〜15 分ほどかかります。`build/Egword2EPUB` ができ、アプリのメニューにも「Egword2EPUB」が加わります（`~/.local/bin/egword2epub` に置き、管理者の権限は使いません）。ターミナルからは `egword2epub 本文.txt` のように、テキストを指定して起動することもできます。
+   初めては 5〜15 分ほどかかります。`build/egword2EPUB` ができ、アプリのメニューにも「egword2EPUB」が加わります（`~/.local/bin/egword2epub` に置き、管理者の権限は使いません）。ターミナルからは `egword2epub 本文.txt` のように、テキストを指定して起動することもできます。
 
 ### コマンド
 

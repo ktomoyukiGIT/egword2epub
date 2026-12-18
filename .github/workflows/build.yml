@@ -18,11 +18,11 @@ jobs:
       - name: Intel と Apple Silicon の両方で動くアプリを作る
         run: UNIVERSAL=1 ./build_mac.sh
       - name: zip にまとめる
-        run: cd build && ditto -c -k --keepParent Egword2EPUB.app Egword2EPUB-mac.zip
+        run: cd build && ditto -c -k --keepParent egword2EPUB.app egword2EPUB-mac.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: Egword2EPUB-mac
-          path: build/Egword2EPUB-mac.zip
+          name: egword2EPUB-mac
+          path: build/egword2EPUB-mac.zip
 
   windows:
     runs-on: windows-latest
@@ -34,11 +34,11 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force build | Out-Null
-          Copy-Item target/release/Egword2EPUB.exe build/Egword2EPUB.exe
+          Copy-Item target/release/egword2EPUB.exe build/egword2EPUB.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: Egword2EPUB-windows
-          path: build/Egword2EPUB.exe
+          name: egword2EPUB-windows
+          path: build/egword2EPUB.exe
 
   linux:
     runs-on: ubuntu-22.04
@@ -52,16 +52,16 @@ jobs:
       - run: cargo build --release -p egword2epub-desktop
       - name: まとめる（アプリ・アイコン・メニューに加える手順）
         run: |
-          mkdir -p dist/Egword2EPUB
-          cp target/release/Egword2EPUB dist/Egword2EPUB/egword2epub
-          cp desktop/icons/icon.png dist/Egword2EPUB/egword2epub.png
-          cat > dist/Egword2EPUB/README.txt <<'TXT'
-          Egword2EPUB（Linux 用）
+          mkdir -p dist/egword2EPUB
+          cp target/release/egword2EPUB dist/egword2EPUB/egword2epub
+          cp desktop/icons/icon.png dist/egword2EPUB/egword2epub.png
+          cat > dist/egword2EPUB/README.txt <<'TXT'
+          egword2EPUB（Linux 用）
           ./egword2epub で起動します。WebKitGTK 4.1 が要ります（Debian・Ubuntu では libwebkit2gtk-4.1-0）。
           アプリのメニューに加えるには、ソースの build_linux.sh を使ってください。
           TXT
-          tar -C dist -czf dist/Egword2EPUB-linux-x86_64.tar.gz Egword2EPUB
+          tar -C dist -czf dist/egword2EPUB-linux-x86_64.tar.gz egword2EPUB
       - uses: actions/upload-artifact@v4
         with:
-          name: Egword2EPUB-linux
-          path: dist/Egword2EPUB-linux-x86_64.tar.gz
+          name: egword2EPUB-linux
+          path: dist/egword2EPUB-linux-x86_64.tar.gz

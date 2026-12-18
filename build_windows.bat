@@ -1,5 +1,5 @@
 @echo off
-rem Windows のアプリ（build\Egword2EPUB.exe）を作る。このファイルをダブルクリックするか、このフォルダで build_windows.bat
+rem Windows のアプリ（build\egword2EPUB.exe）を作る。このファイルをダブルクリックするか、このフォルダで build_windows.bat
 rem 要るもの：Rust と、Microsoft C++ Build Tools（README の「Windows のアプリ」を参照）
 chcp 65001 >nul
 cd /d "%~dp0"
@@ -21,8 +21,8 @@ if errorlevel 1 (
 )
 
 if not exist build mkdir build
-copy /y target\release\Egword2EPUB.exe build\Egword2EPUB.exe >nul
+copy /y target\release\egword2EPUB.exe build\egword2EPUB.exe >nul
 echo.
-echo == できました：build\Egword2EPUB.exe
+echo == できました：build\egword2EPUB.exe
 echo このファイルを好きな場所に置き、ダブルクリックで起動します。
 pause

@@ -1,4 +1,4 @@
-Egword2EPUB に含む、ほかの人が作ったもの
+egword2EPUB に含む、ほかの人が作ったもの
 
 1. JIS X 0213:2004 の対応表（core/src/jisx0213_table.rs）
 

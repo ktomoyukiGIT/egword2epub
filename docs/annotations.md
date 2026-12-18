@@ -2,11 +2,11 @@
 
 入力例・実生成EPUB・表示例・注意点をまとめた[対応注記リファレンス](manuals/annotation-reference.md)も利用できます。HTML版には検索、配布資料にはCSVとPDFがあります。詳しい対応範囲と検証の限界は[検証記録](manuals/verification.md)を参照してください。
 
-Egword2EPUB が読む注記を、どこから来たものかで分けて並べました。
+egword2EPUB が読む注記を、どこから来たものかで分けて並べました。
 
 - **青空文庫**：[青空文庫の注記一覧](https://www.aozora.gr.jp/annotation/)にある書き方です。
 - **共通**：青空文庫にはなく、姉妹アプリの [SoraEPUB](https://github.com/ktomoyukiGIT/SoraEPUB)・[tomBinder](https://github.com/ktomoyukiGIT/tomBinder) と同じ書き方にした拡張です。tomBinder で組み立てたテキストや、SoraEPUB 向けに書いたテキストは、このアプリでもそのまま変換できます。
-- **このアプリ**：Egword2EPUB だけの拡張です。ほかのアプリでは同じ意味にならないことがあります。
+- **このアプリ**：egword2EPUB だけの拡張です。ほかのアプリでは同じ意味にならないことがあります。
 
 egword Universal 2 が書き出す脚注・文末注（本文の `※1`・`[1]` と、セクションの終わりの注の並び）は、注記を足さなくてもそのまま読みます。下の「ID で結ぶ注」は、それとは別に足した書き方で、egword の注と同じ本に混ぜても構いません。
 

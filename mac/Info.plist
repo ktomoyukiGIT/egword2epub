@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Egword2EPUB</string>
+	<string>egword2EPUB</string>
 	<key>CFBundleDisplayName</key>
-	<string>Egword2EPUB</string>
+	<string>egword2EPUB</string>
 	<key>CFBundleExecutable</key>
-	<string>Egword2EPUB</string>
+	<string>egword2EPUB</string>
 	<key>CFBundleIdentifier</key>
 	<string>jp.tomoyuki.egword2epub</string>
 	<key>CFBundlePackageType</key>

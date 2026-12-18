@@ -1,5 +1,5 @@
 #!/bin/bash
-# Mac のアプリ（Egword2EPUB.app）を作る。ターミナルでこのフォルダに移って ./build_mac.sh
+# Mac のアプリ（egword2EPUB.app）を作る。ターミナルでこのフォルダに移って ./build_mac.sh
 # 要るもの：Rust（https://rustup.rs の一行で入る）と、Xcode（またはコマンドラインツール）
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -24,16 +24,16 @@ if [ "${UNIVERSAL:-}" = "1" ]; then
   cargo build --release -p egword2epub-desktop --target x86_64-apple-darwin
   cargo build --release -p egword2epub-desktop --target aarch64-apple-darwin
   mkdir -p target/release
-  lipo -create -output target/release/Egword2EPUB \
-    target/x86_64-apple-darwin/release/Egword2EPUB target/aarch64-apple-darwin/release/Egword2EPUB
+  lipo -create -output target/release/egword2EPUB \
+    target/x86_64-apple-darwin/release/egword2EPUB target/aarch64-apple-darwin/release/egword2EPUB
 else
   cargo build --release -p egword2epub-desktop
 fi
 
-APP="build/Egword2EPUB.app"
+APP="build/egword2EPUB.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/ja.lproj"
-cp target/release/Egword2EPUB "$APP/Contents/MacOS/Egword2EPUB"
+cp target/release/egword2EPUB "$APP/Contents/MacOS/egword2EPUB"
 cp mac/Info.plist "$APP/Contents/Info.plist"
 # 版の番号は desktop/Cargo.toml に合わせる
 VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' desktop/Cargo.toml | head -1)

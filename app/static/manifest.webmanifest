@@ -1,6 +1,6 @@
 {
-  "name": "Egword2EPUB",
-  "short_name": "Egword2EPUB",
+  "name": "egword2EPUB",
+  "short_name": "egword2EPUB",
   "description": "青空文庫形式の注記のテキストを書き、縦書きの EPUB にする",
   "lang": "ja",
   "start_url": ".",

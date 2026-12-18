@@ -1,4 +1,4 @@
-# Egword2EPUB の使い方
+# egword2EPUB の使い方
 
 詳しい説明は新しい[制作ガイド集](manuals/README.md)を参照してください。操作マニュアル、対応注記リファレンス、egword Universal 2の事前編集ガイドをHTML・Markdown・PDFで用意しています。本ページは短い動画つきの入門です。
 

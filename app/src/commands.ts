@@ -43,7 +43,7 @@ export function menuSpec(commands: Record<string, Command>, isMac: boolean): Men
     return { id, label: cmd.label, accel: accel(cmd.key), checked: cmd.check ? cmd.check() : undefined };
   };
   const menus: MenuSpec[] = [];
-  if (isMac) menus.push({ label: 'Egword2EPUB', items: [c('help.about'), sep, c('view.appearance'), sep, { role: 'services' }, sep,
+  if (isMac) menus.push({ label: 'egword2EPUB', items: [c('help.about'), sep, c('view.appearance'), sep, { role: 'services' }, sep,
     { role: 'hide' }, { role: 'hideOthers' }, { role: 'showAll' }, sep, { role: 'quit' }] });
   menus.push({ label: 'ファイル', items: [c('file.new'), c('file.open'), sep, c('file.save'), c('file.saveAs'), sep,
     c('file.images'), c('file.config'), c('file.editConfig'), sep, c('file.export'), sep, c('file.reveal'),

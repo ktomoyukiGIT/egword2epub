@@ -21,15 +21,15 @@ echo "== 組み立てています（初めては 5〜15 分ほどかかります
 cargo build --release -p egword2epub-desktop
 
 mkdir -p build
-cp target/release/Egword2EPUB build/Egword2EPUB
-echo "== できました：build/Egword2EPUB"
+cp target/release/egword2EPUB build/egword2EPUB
+echo "== できました：build/egword2EPUB"
 
 # メニューに加える（自分のホームの中だけ。管理者の権限は要らない）
 BIN="$HOME/.local/bin"
 APPS="$HOME/.local/share/applications"
 ICONS="$HOME/.local/share/icons/hicolor/256x256/apps"
 mkdir -p "$BIN" "$APPS" "$ICONS"
-cp build/Egword2EPUB "$BIN/egword2epub"
+cp build/egword2EPUB "$BIN/egword2epub"
 if command -v convert >/dev/null 2>&1; then
   convert desktop/icons/icon-1024.png -resize 256x256 "$ICONS/egword2epub.png"
 else
@@ -38,7 +38,7 @@ fi
 cat > "$APPS/egword2epub.desktop" <<DESKTOP
 [Desktop Entry]
 Type=Application
-Name=Egword2EPUB
+Name=egword2EPUB
 Comment=原稿のエディタと縦書きの EPUB への変換
 Exec=$BIN/egword2epub %f
 Icon=egword2epub
@@ -47,4 +47,4 @@ Categories=Office;TextEditor;
 MimeType=text/plain;
 DESKTOP
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
-echo "== アプリのメニューに「Egword2EPUB」を加えました（$BIN/egword2epub）"
+echo "== アプリのメニューに「egword2EPUB」を加えました（$BIN/egword2epub）"

@@ -1,4 +1,4 @@
-//! Egword2EPUB のデスクトップ版：画面（app/dist）を窓に出し、ファイルの読み書きと選ぶ窓だけを受け持つ。
+//! egword2EPUB のデスクトップ版：画面（app/dist）を窓に出し、ファイルの読み書きと選ぶ窓だけを受け持つ。
 //! 変換は画面の中の WebAssembly で行うので、ブラウザ版と同じ結果になる。
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -109,7 +109,7 @@ fn open_external(url: String) {
     let _ = std::process::Command::new("xdg-open").arg(&url).spawn();
 }
 
-/// 起動のときに渡されたテキスト（Egword2EPUB 本文.txt）
+/// 起動のときに渡されたテキスト（egword2EPUB 本文.txt）
 #[tauri::command]
 fn initial_file() -> Option<String> {
     std::env::args().skip(1).find(|a| !a.starts_with('-')).and_then(|a| {
@@ -143,10 +143,10 @@ fn predefined(app: &AppHandle, role: &str) -> tauri::Result<Option<PredefinedMen
         "paste" => PredefinedMenuItem::paste(app, Some("貼り付け"))?,
         "selectAll" => PredefinedMenuItem::select_all(app, Some("すべてを選択"))?,
         "services" => PredefinedMenuItem::services(app, Some("サービス"))?,
-        "hide" => PredefinedMenuItem::hide(app, Some("Egword2EPUB を隠す"))?,
+        "hide" => PredefinedMenuItem::hide(app, Some("egword2EPUB を隠す"))?,
         "hideOthers" => PredefinedMenuItem::hide_others(app, Some("ほかを隠す"))?,
         "showAll" => PredefinedMenuItem::show_all(app, Some("すべてを表示"))?,
-        "quit" => PredefinedMenuItem::quit(app, Some("Egword2EPUB を終了"))?,
+        "quit" => PredefinedMenuItem::quit(app, Some("egword2EPUB を終了"))?,
         "minimize" => PredefinedMenuItem::minimize(app, Some("しまう"))?,
         "fullscreen" => PredefinedMenuItem::fullscreen(app, Some("フルスクリーンにする"))?,
         _ => return Ok(None),
@@ -220,7 +220,7 @@ async fn open_preview_window(app: AppHandle) -> Result<(), String> {
         return Ok(());
     }
     tauri::WebviewWindowBuilder::new(&app, "preview", tauri::WebviewUrl::App("preview.html".into()))
-        .title("プレビュー — Egword2EPUB")
+        .title("プレビュー — egword2EPUB")
         .inner_size(560.0, 780.0)
         .min_inner_size(320.0, 360.0)
         .build()

@@ -3,10 +3,10 @@ name = "egword2epub-desktop"
 version = "0.3.3"
 edition = "2021"
 license = "MIT"
-description = "Egword2EPUB のデスクトップ版（Mac・Windows・Linux）"
+description = "egword2EPUB のデスクトップ版（Mac・Windows・Linux）"
 
 [[bin]]
-name = "Egword2EPUB"
+name = "egword2EPUB"
 path = "src/main.rs"
 
 [build-dependencies]
