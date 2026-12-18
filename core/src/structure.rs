@@ -183,6 +183,7 @@ impl<'o> Planner<'o> {
     }
 
     fn page(&mut self, ctx: &mut Context, p: &str, page_start_line: usize) {
+        let p = &crate::explicit_notes::drop_marks(p);
         let s = strip_chars(p, "\n");
         if py_strip(s).is_empty() { return; }
         if let Some(m) = FIG_RE.fullmatch(py_strip(s)) {

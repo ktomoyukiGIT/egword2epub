@@ -127,7 +127,9 @@ pub fn build_book(input: &ConvertInput) -> Result<Book, ConvertError> {
     ctx.autolink = links;
     if get_truthy(conf, "guess_periodicals") { ctx.periodicals = guess_periodicals(&raw); }
     ctx.encoding = input.encoding.name().into();
-    let pages = split_pages(&raw);
+    // SoraEPUB・tomBinder の書き方の注（［＃注参照：ID］）を、egword の書き出しと同じ形にしてから組む
+    let expanded = crate::explicit_notes::expand(&mut ctx, &raw);
+    let pages = split_pages(&expanded);
     let (files, nav) = build_pages(&mut ctx, &raw, &pages, conf, input.fallback_title)?;
     let empty = Table::new();
     let book = get_table(conf, "book").unwrap_or(&empty);

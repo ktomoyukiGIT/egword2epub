@@ -45,3 +45,40 @@ fn gaiji_by_jis_code() {
     assert!(x.contains("\u{664c}と\u{546d}と〓"), "{}", x);
     assert_eq!(messages(&b).len(), 1, "{:?}", messages(&b));
 }
+
+#[test]
+fn explicit_footnote_and_endnote() {
+    let t = "［＃章：一］\n本文［＃注参照：a］と［＃注参照：b］。\n［＃ここから脚注：a］\n脚注の本文。\n二行目。\n［＃ここで脚注終わり］\nもう一度［＃注参照：a］。\n\u{0C}［＃章：二］\n［＃ここから文末注：b］\n文末注の本文。\n［＃ここで文末注終わり］\n二章。\n";
+    let b = build(t);
+    let x = body(&b);
+    // 本文の参照は、egword の注と同じリンクになる
+    assert!(x.contains("id=\"gnref1\" href=\"p002.xhtml#gn1\">※<span class=\"tcy\">1</span></a>"), "{}", x);
+    assert!(x.contains("id=\"gnref1-2\" href=\"p002.xhtml#gn1\""), "{}", x);
+    assert!(x.contains("class=\"tn\" id=\"tnref1\" href=\""), "{}", x);
+    // 脚注は参照した頁の終わりに、文末注は本の終わりに
+    let n1 = page(&b, "p002.xhtml");
+    assert!(n1.contains("　脚注の本文。</p><p class=\"nc\">二行目。</p></aside>"), "{}", n1);
+    let last = &b.files.last().unwrap().xhtml;
+    assert!(last.contains("epub:type=\"endnotes\"") && last.contains("　文末注の本文。</p></div>"), "{}", last);
+    // 定義の行は本文に残らない
+    assert!(!x.contains("ここから脚注") && !x.contains("注参照") && x.contains("二章。"), "{}", x);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn explicit_notes_continue_after_egword_numbers() {
+    let t = "［＃章：一］\n本文※1と［＃注参照：x］。\n［＃ここから脚注：x］\n明示の注。\n［＃ここで脚注終わり］\n※1 egword の注。\n";
+    let b = build(t);
+    let x = body(&b);
+    assert!(x.contains("※<span class=\"tcy\">2</span></a>　明示の注。"), "{}", x);
+    assert!(x.contains("※<span class=\"tcy\">1</span></a>　egword の注。"), "{}", x);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}
+
+#[test]
+fn explicit_note_problems_are_reported() {
+    let b = build("［＃章：一］\n本文［＃注参照：none］。\n［＃ここから脚注：open］\nとじない\n");
+    let m = messages(&b).join("\n");
+    assert!(m.contains("注参照「none」の注の本文"), "{}", m);
+    assert!(m.contains("閉じていない"), "{}", m);
+}
