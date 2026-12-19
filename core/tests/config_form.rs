@@ -40,3 +40,25 @@ fn json_keeps_dates() {
     assert_eq!(back, d);
     assert!(dump_toml(&back).contains("date = 2026-01-02"));
 }
+
+#[test]
+fn proof_items_round_trip() {
+    let css = |_: &str| true;
+    let d = parse_config("[proof]\nperiod_before_close = false\nellipsis = true\n").unwrap();
+    let mut f = form_from_config(&d);
+    assert_eq!(f.proof_off, vec!["period_before_close".to_string()]);
+    assert!(check_config(&d, &css).is_empty());
+    // 切った項目だけ false で書き、見る項目は消す
+    f.proof_off = vec!["space_after_mark".into(), "period_before_close".into()];
+    let out = dump_toml(&form_to_config(&d, &f));
+    assert!(out.ends_with("\n[proof]\nspace_after_mark = false\nperiod_before_close = false\n"), "{out}");
+    f.proof_off.clear();
+    assert!(!dump_toml(&form_to_config(&d, &f)).contains("[proof]"));
+    // 書き損じ
+    let bad = parse_config("[proof]\nfoo = false\ndash = \"no\"\n").unwrap();
+    assert_eq!(check_config(&bad, &css), vec!["[proof] の項目「dash、foo」は使えません（校正の項目を true か false で書きます）。".to_string()]);
+    // [proof] があっても変換できる
+    let input = egword_core::ConvertInput { text: "本文\n", encoding: egword_core::TextEncoding::Utf8, config: &d, css: None,
+        fallback_title: "t", images: &egword_core::DirImages(std::path::PathBuf::from("/nonexistent")), modified: "2026-01-01T00:00:00Z" };
+    assert!(egword_core::build_book(&input).is_ok());
+}

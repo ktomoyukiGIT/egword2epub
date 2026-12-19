@@ -8,9 +8,47 @@
 //! - ｜のあと 20 字以内にルビ（《）がない
 //! - 一つの語の中で全角と半角の英数字が混ざっている（ＯＦF、１２3 など）
 //! - ダーシ（―）の続きが 3 字以上の奇数
+//! - 三点リーダ（…）の続きが奇数
+//! - 「！」「？」のすぐあとに字が続く（空き・閉じ括弧・！？の続き・句読点・行末は除く）
+//! - 閉じ括弧の直前の「、」と「。」（「。」」を残す流儀もあるので、別の項目）
+//!
+//! 項目ごとに、設定ファイルの [proof] で切れる（`period_before_close = false` など）。
+//! ブラウザ版・デスクトップ版・コマンドで同じ設定から同じ指摘を出す
 
 /// 指摘一つ：(行（1 から）, 列の始め, 列の終わり（UTF-16）, 理由)
 pub type Finding = (usize, usize, usize, String);
+
+/// 校正の項目：(設定のキー, 画面の名前)。並びは画面の並び
+pub const PROOF_ITEMS: [(&str, &str); 9] = [
+    ("brackets", "括弧の対"),
+    ("punct_double", "句読点の重なり"),
+    ("ruby_bar", "「｜」のあとのルビ"),
+    ("mixed_width", "全角と半角の英数字の混ざり"),
+    ("dash", "ダーシ「―」の数"),
+    ("ellipsis", "三点リーダ「…」の数"),
+    ("space_after_mark", "「！」「？」のあとの空き"),
+    ("comma_before_close", "閉じ括弧の前の「、」"),
+    ("period_before_close", "閉じ括弧の前の「。」"),
+];
+
+/// 切った項目（設定のキー）。既定ではすべて見る
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProofOptions { pub off: Vec<String> }
+
+impl ProofOptions {
+    pub fn on(&self, key: &str) -> bool { !self.off.iter().any(|k| k == key) }
+    /// 設定の [proof] から。false の項目を切る（知らないキーや真偽でない値は見ない）
+    pub fn from_config(conf: &toml::Table) -> Self {
+        let off = conf.get("proof").and_then(|v| v.as_table()).map(|t| {
+            PROOF_ITEMS.iter().filter(|(k, _)| t.get(*k).and_then(|v| v.as_bool()) == Some(false)).map(|(k, _)| k.to_string()).collect()
+        }).unwrap_or_default();
+        ProofOptions { off }
+    }
+}
+
+const CLOSERS: &str = "」』）〕】〉》";
+/// 「！」「？」のあとに続いてよい字
+const AFTER_MARK_OK: &str = "！？‼⁇⁈⁉」』）〕】〉》”’〟、。，．…‥―・　 ";
 
 const PAIRS: [(char, char); 6] = [('「', '」'), ('『', '』'), ('（', '）'), ('〔', '〕'), ('【', '】'), ('〈', '〉')];
 
@@ -48,46 +86,52 @@ fn col(chars: &[char], i: usize) -> usize { chars[..i].iter().map(|c| c.len_utf1
 fn is_half_alnum(c: char) -> bool { c.is_ascii_alphanumeric() }
 fn is_full_alnum(c: char) -> bool { matches!(c, 'Ａ'..='Ｚ' | 'ａ'..='ｚ' | '０'..='９') }
 
-pub fn proofread(text: &str) -> Vec<Finding> {
+pub fn proofread(text: &str) -> Vec<Finding> { proofread_with(text, &ProofOptions::default()) }
+
+pub fn proofread_with(text: &str, opts: &ProofOptions) -> Vec<Finding> {
     let lines: Vec<&str> = text.split('\n').collect();
     let masked: Vec<Vec<char>> = lines.iter().map(|l| mask(l)).collect();
     let mut out: Vec<Finding> = Vec::new();
     for (li, m) in masked.iter().enumerate() {
         let ln = li + 1;
         // 括弧の対
-        let mut stack: Vec<(char, usize)> = Vec::new();
-        for (i, &c) in m.iter().enumerate() {
-            if let Some(&(o, _)) = PAIRS.iter().find(|p| p.0 == c) { stack.push((o, i)); continue; }
-            if let Some(&(o, _)) = PAIRS.iter().find(|p| p.1 == c) {
-                if stack.last().map(|t| t.0) == Some(o) { stack.pop(); continue; }
-                if let Some(k) = stack.iter().rposition(|t| t.0 == o) {
-                    // 間に閉じていない括弧がある
-                    for &(oc, oi) in &stack[k + 1..] {
-                        out.push((ln, col(m, oi), col(m, oi + 1), format!("校正：括弧「{}」が閉じていない", oc)));
+        if opts.on("brackets") {
+            let mut stack: Vec<(char, usize)> = Vec::new();
+            for (i, &c) in m.iter().enumerate() {
+                if let Some(&(o, _)) = PAIRS.iter().find(|p| p.0 == c) { stack.push((o, i)); continue; }
+                if let Some(&(o, _)) = PAIRS.iter().find(|p| p.1 == c) {
+                    if stack.last().map(|t| t.0) == Some(o) { stack.pop(); continue; }
+                    if let Some(k) = stack.iter().rposition(|t| t.0 == o) {
+                        // 間に閉じていない括弧がある
+                        for &(oc, oi) in &stack[k + 1..] {
+                            out.push((ln, col(m, oi), col(m, oi + 1), format!("校正：括弧「{}」が閉じていない", oc)));
+                        }
+                        stack.truncate(k);
+                    } else {
+                        out.push((ln, col(m, i), col(m, i + 1), format!("校正：閉じ括弧「{}」に対応する開き括弧がない", c)));
                     }
-                    stack.truncate(k);
-                } else {
-                    out.push((ln, col(m, i), col(m, i + 1), format!("校正：閉じ括弧「{}」に対応する開き括弧がない", c)));
+                }
+            }
+            if !stack.is_empty() {
+                // 次の段落が同じ括弧で始まるなら、段落をまたぐ会話として見ない
+                let next_first = masked.get(li + 1).and_then(|n| n.iter().find(|c| **c != '　' && **c != ' ' && **c != '\u{0}').copied());
+                for &(oc, oi) in &stack {
+                    if next_first == Some(oc) { continue; }
+                    out.push((ln, col(m, oi), col(m, oi + 1), format!("校正：括弧「{}」がこの段落の中で閉じていない", oc)));
                 }
             }
         }
-        if !stack.is_empty() {
-            // 次の段落が同じ括弧で始まるなら、段落をまたぐ会話として見ない
-            let next_first = masked.get(li + 1).and_then(|n| n.iter().find(|c| **c != '　' && **c != ' ' && **c != '\u{0}').copied());
-            for &(oc, oi) in &stack {
-                if next_first == Some(oc) { continue; }
-                out.push((ln, col(m, oi), col(m, oi + 1), format!("校正：括弧「{}」がこの段落の中で閉じていない", oc)));
-            }
-        }
         // 句読点の重なり
-        for i in 0..m.len().saturating_sub(1) {
-            let (a, b) = (m[i], m[i + 1]);
-            if matches!(a, '。' | '、') && matches!(b, '。' | '、') {
-                out.push((ln, col(m, i), col(m, i + 2), format!("校正：句読点が重なっている「{}{}」", a, b)));
+        if opts.on("punct_double") {
+            for i in 0..m.len().saturating_sub(1) {
+                let (a, b) = (m[i], m[i + 1]);
+                if matches!(a, '。' | '、') && matches!(b, '。' | '、') {
+                    out.push((ln, col(m, i), col(m, i + 2), format!("校正：句読点が重なっている「{}{}」", a, b)));
+                }
             }
         }
         // ｜のあとにルビがない（元の行で見る。マスクではルビが消えているので）
-        if m.contains(&'｜') {
+        if opts.on("ruby_bar") && m.contains(&'｜') {
             let orig: Vec<char> = lines[li].chars().collect();
             for (i, &c) in m.iter().enumerate() {
                 if c != '｜' { continue; }
@@ -97,7 +141,7 @@ pub fn proofread(text: &str) -> Vec<Finding> {
         }
         // 全角と半角の英数字の混ざった語
         let mut i = 0;
-        while i < m.len() {
+        while opts.on("mixed_width") && i < m.len() {
             if !(is_half_alnum(m[i]) || is_full_alnum(m[i])) { i += 1; continue; }
             let j = (i..m.len()).find(|&k| !(is_half_alnum(m[k]) || is_full_alnum(m[k]))).unwrap_or(m.len());
             let w = &m[i..j];
@@ -108,7 +152,7 @@ pub fn proofread(text: &str) -> Vec<Finding> {
         }
         // ダーシの続きが 3 字以上の奇数
         let mut i = 0;
-        while i < m.len() {
+        while opts.on("dash") && i < m.len() {
             if m[i] != '―' { i += 1; continue; }
             let j = (i..m.len()).find(|&k| m[k] != '―').unwrap_or(m.len());
             if j - i >= 3 && (j - i) % 2 == 1 {
@@ -116,7 +160,40 @@ pub fn proofread(text: &str) -> Vec<Finding> {
             }
             i = j;
         }
+        // 三点リーダの続きが奇数
+        let mut i = 0;
+        while opts.on("ellipsis") && i < m.len() {
+            if m[i] != '…' { i += 1; continue; }
+            let j = (i..m.len()).find(|&k| m[k] != '…').unwrap_or(m.len());
+            if (j - i) % 2 == 1 {
+                out.push((ln, col(m, i), col(m, j), format!("校正：三点リーダ「…」が {} 字（ふつうは 2 字ずつ）", j - i)));
+            }
+            i = j;
+        }
+        // 「！」「？」のすぐあとに字が続く（注記・ルビは飛ばして、その次の字を見る）
+        if opts.on("space_after_mark") {
+            for (i, &c) in m.iter().enumerate() {
+                if c != '！' && c != '？' { continue; }
+                let next = m[i + 1..].iter().find(|c| **c != '\u{0}');
+                if let Some(&n) = next {
+                    if !AFTER_MARK_OK.contains(n) {
+                        out.push((ln, col(m, i), col(m, i + 1), format!("校正：「{}」のあとに空きがない（「{}{}」）", c, c, n)));
+                    }
+                }
+            }
+        }
+        // 閉じ括弧の直前の句読点
+        for i in 0..m.len().saturating_sub(1) {
+            let (a, b) = (m[i], m[i + 1]);
+            if !CLOSERS.contains(b) { continue; }
+            let key = match a { '、' => "comma_before_close", '。' => "period_before_close", _ => continue };
+            if opts.on(key) {
+                out.push((ln, col(m, i), col(m, i + 2), format!("校正：閉じ括弧の前に「{}」がある（「{}{}」）", a, a, b)));
+            }
+        }
     }
+    // 行・字の順に（アプリの一覧とコマンドの出力を同じ並びにする）
+    out.sort_by_key(|f| (f.0, f.1));
     out
 }
 
@@ -142,5 +219,41 @@ mod tests {
         assert!(msgs("本文［＃「（」は太字］と漢字《「かん》").is_empty());
         // 列は UTF-16
         assert_eq!(proofread("𠂉「あ")[0].1, 2);
+    }
+
+    #[test]
+    fn new_checks() {
+        // 三点リーダ
+        assert!(msgs("そうか……").is_empty());
+        assert_eq!(msgs("そうか…"), vec!["校正：三点リーダ「…」が 1 字（ふつうは 2 字ずつ）"]);
+        assert_eq!(msgs("そうか………").len(), 1);
+        // 「！」「？」のあとの空き
+        assert_eq!(msgs("本当？うそだ。"), vec!["校正：「？」のあとに空きがない（「？う」）"]);
+        assert!(msgs("本当？　うそだ。").is_empty());
+        assert!(msgs("「本当？」「え！？」").is_empty());
+        assert!(msgs("本当？").is_empty());
+        assert!(msgs("本当！……と言った").is_empty());
+        // 注記のあとの字を見る
+        assert_eq!(msgs("本当？［＃「本当」に傍点］うそ").len(), 1);
+        assert!(msgs("本当？［＃「本当」に傍点］　うそ").is_empty());
+        // 閉じ括弧の前の句読点
+        assert_eq!(msgs("「行こう、」"), vec!["校正：閉じ括弧の前に「、」がある（「、」」）"]);
+        assert_eq!(msgs("「行こう。」").len(), 1);
+        assert_eq!(msgs("（注。）").len(), 1);
+        assert!(msgs("「行こう」。").is_empty());
+    }
+
+    #[test]
+    fn options_turn_items_off() {
+        let t = "「行こう。」そうか…本当？うそ";
+        assert_eq!(msgs(t).len(), 3);
+        let conf: toml::Table = "[proof]\nperiod_before_close = false\nellipsis = false\nunknown = false\n".parse().unwrap();
+        let o = ProofOptions::from_config(&conf);
+        assert_eq!(o.off, vec!["ellipsis".to_string(), "period_before_close".to_string()]);
+        let r: Vec<String> = proofread_with(t, &o).into_iter().map(|f| f.3).collect();
+        assert_eq!(r, vec!["校正：「？」のあとに空きがない（「？う」）"]);
+        // 既存の項目も切れる
+        let o = ProofOptions { off: vec!["brackets".into(), "dash".into()] };
+        assert!(proofread_with("「よし、と―――", &o).is_empty());
     }
 }

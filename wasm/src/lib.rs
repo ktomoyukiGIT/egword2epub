@@ -148,11 +148,21 @@ impl Default for Converter { fn default() -> Self { Self::new() } }
 
 // ---------------------------------------------------------------- エディタの中身
 
-/// 校正の指摘。[行, 列の始め, 列の終わり（UTF-16）, 理由] の並び
+/// 校正の指摘。[行, 列の始め, 列の終わり（UTF-16）, 理由] の並び。
+/// config は設定ファイル（TOML）の文字列で、[proof] で切った項目は見ない（読めなければすべて見る）
 #[wasm_bindgen]
-pub fn proofread(text: &str) -> JsValue {
-    let v: Vec<(u32, u32, u32, String)> = egword_core::proof::proofread(text).into_iter()
+pub fn proofread(text: &str, config: Option<String>) -> JsValue {
+    let opts = config.and_then(|c| egword_core::parse_config(&c).ok())
+        .map(|c| egword_core::proof::ProofOptions::from_config(&c)).unwrap_or_default();
+    let v: Vec<(u32, u32, u32, String)> = egword_core::proof::proofread_with(text, &opts).into_iter()
         .map(|(l, a, b, m)| (l as u32, a as u32, b as u32, m)).collect();
+    to_js(&v)
+}
+
+/// 校正の項目：[設定のキー, 画面の名前] の並び
+#[wasm_bindgen]
+pub fn proof_items() -> JsValue {
+    let v: Vec<(&str, &str)> = egword_core::proof::PROOF_ITEMS.to_vec();
     to_js(&v)
 }
 

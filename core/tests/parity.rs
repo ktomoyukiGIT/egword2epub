@@ -52,7 +52,9 @@ fn make_ctx<'a>(r: &J, images: &'a dyn ImageSource) -> Context<'a> {
 fn norm_opf(s: &str) -> String {
     let id = fancy_regex::Regex::new("<dc:identifier id=\"bookid\">[^<]*</dc:identifier>").unwrap();
     let md = fancy_regex::Regex::new("<meta property=\"dcterms:modified\">[^<]*</meta>").unwrap();
-    md.replace_all(&id.replace_all(s, "<id/>"), "<modified/>").into_owned()
+    // アクセシビリティの情報は Python 版になかったもの（tests の epub_access で確かめる）
+    let ac = fancy_regex::Regex::new("<meta property=\"schema:[^\"]*\">[^<]*</meta>\n").unwrap();
+    ac.replace_all(&md.replace_all(&id.replace_all(s, "<id/>"), "<modified/>"), "").into_owned()
 }
 
 /// コマンドと同じ手順で変換する（設定の css は設定ファイルの場所から読む）

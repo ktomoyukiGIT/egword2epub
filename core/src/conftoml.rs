@@ -54,6 +54,9 @@ pub struct ConfigForm {
     pub colophon_title: String,
     pub colophon_date_label: String,
     pub colophon_lines: String,
+    /// 切った校正の項目（[proof] で false のキー）
+    #[serde(default)]
+    pub proof_off: Vec<String>,
 }
 
 impl ConfigForm {
@@ -177,6 +180,7 @@ pub fn form_from_config(d: &Table) -> ConfigForm {
         Some(Value::Array(a)) => a.iter().map(vstr).collect::<Vec<_>>().join("\n"),
         Some(v) => vstr(v),
     };
+    f.proof_off = crate::proof::ProofOptions::from_config(d).off;
     f
 }
 
@@ -245,6 +249,12 @@ pub fn form_to_config(data: &Table, form: &ConfigForm) -> Table {
     } else {
         d.remove("colophon");
     }
+    // 校正：切った項目だけ false で書く。見る項目は消す（知らないキーはそのまま）
+    let mut proof = d.get("proof").and_then(|v| v.as_table()).cloned().unwrap_or_default();
+    for (k, _) in crate::proof::PROOF_ITEMS {
+        if form.proof_off.iter().any(|x| x == k) { proof.insert(k.to_string(), Value::Boolean(false)); } else { proof.remove(k); }
+    }
+    if proof.is_empty() { d.remove("proof"); } else { d.insert("proof".into(), Value::Table(proof)); }
     d
 }
 
@@ -269,12 +279,14 @@ pub fn new_config(title: &str, identifier: &str, date: &str) -> Table {
 fn order(path: &str) -> &'static [&'static str] {
     match path {
         "" => &["writing_mode", "css", "autolink", "guess_periodicals", "squeeze_blank_lines",
-                "chapter_image", "cover_image", "book", "notes", "colophon"],
+                "chapter_image", "cover_image", "book", "notes", "colophon", "proof"],
         "book" => &["title", "title_file_as", "identifier", "language", "publisher", "date", "description", "creators"],
         "book.creators" => &["name", "role", "file_as"],
         "notes" => &["footnote", "endnote"],
         "notes.footnote" | "notes.endnote" => &["format", "label", "heading_lines"],
         "colophon" => &["title", "date_label", "lines"],
+        "proof" => &["brackets", "punct_double", "ruby_bar", "mixed_width", "dash", "ellipsis", "space_after_mark",
+                     "comma_before_close", "period_before_close"],
         _ => &[],
     }
 }
@@ -447,6 +459,18 @@ pub fn check_config(conf: &Table, css_exists: &dyn Fn(&str) -> bool) -> Vec<Stri
     }
     if used.len() == 2 && used[0] == used[1] {
         problems.push("脚注と文末注に同じ書式は使えません。".into());
+    }
+    match conf.get("proof") {
+        None => {}
+        Some(Value::Table(t)) => {
+            let mut bad: Vec<&str> = t.iter().filter(|(k, v)| !crate::proof::PROOF_ITEMS.iter().any(|(p, _)| p == k) || !v.is_bool())
+                .map(|(k, _)| k.as_str()).collect();
+            bad.sort();
+            if !bad.is_empty() {
+                problems.push(format!("[proof] の項目「{}」は使えません（校正の項目を true か false で書きます）。", bad.join("、")));
+            }
+        }
+        Some(_) => problems.push("[proof] は表にしてください。".into()),
     }
     problems
 }

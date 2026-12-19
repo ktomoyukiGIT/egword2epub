@@ -354,7 +354,7 @@ function convert(): boolean {
     return { line: loc ? loc[0] : null, start: loc ? loc[1] : 0, end: loc ? loc[2] : 0, message: w.message };
   });
   if (showProof) {
-    for (const [line, start, end, message] of core.proofread(t) as [number, number, number, string][]) {
+    for (const [line, start, end, message] of core.proofread(t, config?.text ?? undefined) as [number, number, number, string][]) {
       rows.push({ line, start, end, message });
     }
   }

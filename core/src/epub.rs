@@ -158,6 +158,48 @@ pub fn landmarks_html(files: &[OutputFile], toc_file: Option<&str>) -> String {
     format!("\n<nav epub:type=\"landmarks\" id=\"landmarks\" hidden=\"\"><h2>道しるべ</h2><ol>{}</ol></nav>", items.join(""))
 }
 
+/// アクセシビリティの情報（schema.org、EPUB Accessibility 1.1）。本の中身を見て、事実と合うものだけを付ける。
+/// WCAG への準拠（dcterms:conformsTo）は検査が要るので付けない
+pub fn access_meta(ctx: &Context, files: &[OutputFile], nav: &[NavItem]) -> String {
+    let body = |f: &&OutputFile| f.kind != "cover";
+    let has_images = !ctx.images.is_empty();
+    // 表紙以外の画像（図版・章扉・画像外字など）。代替テキストの有無を見る
+    let mut imgs = 0usize;
+    let mut no_alt = 0usize;
+    for f in files.iter().filter(body) {
+        for (i, _) in f.xhtml.match_indices("<img ") {
+            imgs += 1;
+            let tag = &f.xhtml[i..f.xhtml[i..].find('>').map(|e| i + e).unwrap_or(f.xhtml.len())];
+            if tag.contains("alt=\"\"") || !tag.contains("alt=\"") { no_alt += 1; }
+        }
+    }
+    let has_ruby = files.iter().filter(body).any(|f| f.xhtml.contains("<ruby>"));
+    let has_headings = files.iter().filter(body).any(|f| ["<h2", "<h3", "<h4", "role=\"heading\""].iter().any(|t| f.xhtml.contains(t)));
+    let has_gif = ctx.images.iter().any(|im| im.to_lowercase().ends_with(".gif"));
+    let alt_ok = no_alt == 0;
+    let mut m: Vec<(&str, &str)> = vec![("accessMode", "textual")];
+    if has_images { m.push(("accessMode", "visual")); }
+    if alt_ok { m.push(("accessModeSufficient", "textual")); }
+    m.push(("accessibilityFeature", "displayTransformability"));
+    m.push(("accessibilityFeature", "readingOrder"));
+    if has_headings { m.push(("accessibilityFeature", "structuralNavigation")); }
+    if !nav.is_empty() { m.push(("accessibilityFeature", "tableOfContents")); }
+    if has_ruby { m.push(("accessibilityFeature", "rubyAnnotations")); }
+    if imgs > 0 && alt_ok { m.push(("accessibilityFeature", "alternativeText")); }
+    m.push(("accessibilityHazard", if has_gif { "unknown" } else { "none" }));
+    let mut summary = format!("リフロー型の{}のテキスト。文字の大きさ・行間・書体は読書アプリの側で変えられる。",
+                              if ctx.horizontal { "横書き" } else { "縦書き" });
+    if !nav.is_empty() { summary.push_str("目次から各章へ移れる。"); }
+    if has_ruby { summary.push_str("ルビは ruby 要素で付けてある。"); }
+    if imgs > 0 {
+        summary.push_str(if alt_ok { "図版には代替テキストがある。" } else { "代替テキストのない図版を含む。" });
+    }
+    if has_gif { summary.push_str("GIF 画像を含む（動くかどうかは確かめていない）。"); }
+    let mut out: Vec<String> = m.iter().map(|(k, v)| format!("<meta property=\"schema:{}\">{}</meta>", k, v)).collect();
+    out.push(format!("<meta property=\"schema:accessibilitySummary\">{}</meta>", esc(&summary)));
+    out.join("\n")
+}
+
 /// 設定の language を、各ファイルの xml:lang・lang に反映する（雛形は ja で作ってある）
 fn set_lang(x: &str, lang: &str) -> String {
     if lang == "ja" { return x.to_string(); }
@@ -165,7 +207,7 @@ fn set_lang(x: &str, lang: &str) -> String {
     x.replacen("xml:lang=\"ja\" lang=\"ja\"", &format!("xml:lang=\"{}\" lang=\"{}\"", l, l), 1)
 }
 
-fn opf_xml(ctx: &Context, files: &[OutputFile], metadata: &str, identifier: &str, modified: &str) -> String {
+fn opf_xml(ctx: &Context, files: &[OutputFile], metadata: &str, access: &str, identifier: &str, modified: &str) -> String {
     let mut manifest = Vec::new();
     let mut spine = Vec::new();
     for f in files {
@@ -189,6 +231,7 @@ fn opf_xml(ctx: &Context, files: &[OutputFile], metadata: &str, identifier: &str
 <metadata xmlns:dc=\"http://purl.org/dc/elements/1.1/\">
 <dc:identifier id=\"bookid\">{identifier}</dc:identifier>
 {metadata}
+{access}
 <meta property=\"dcterms:modified\">{modified}</meta>
 <meta property=\"rendition:spread\">none</meta>
 <meta name=\"primary-writing-mode\" content=\"{mode}\"/>
@@ -204,7 +247,7 @@ fn opf_xml(ctx: &Context, files: &[OutputFile], metadata: &str, identifier: &str
 </spine>
 </package>
 ",
-        identifier = identifier, metadata = metadata, modified = modified,
+        identifier = identifier, metadata = metadata, access = access, modified = modified,
         mode = if ctx.horizontal { "horizontal-lr" } else { "vertical-rl" }, cover_meta = cover_meta,
         manifest = manifest.join("\n"), dir = if ctx.horizontal { "ltr" } else { "rtl" }, spine = spine.join("\n"))
 }
@@ -253,7 +296,8 @@ pub fn assemble(ctx: &mut Context, mut files: Vec<OutputFile>, nav: Vec<NavItem>
         .unwrap_or_else(|| format!("urn:uuid:{}", uuid::Uuid::new_v4()));
     ctx.where_ = "content.opf".into();
     let meta = metadata_xml(book, fallback_title, ctx);
-    let opf = opf_xml(ctx, &files, &meta, &identifier, modified);
+    let access = access_meta(ctx, &files, &nav);
+    let opf = opf_xml(ctx, &files, &meta, &access, &identifier, modified);
     let opf = if lang == "ja" { opf } else {
         opf.replacen("unique-identifier=\"bookid\" xml:lang=\"ja\"", &format!("unique-identifier=\"bookid\" xml:lang=\"{}\"", esc(&lang)), 1)
     };

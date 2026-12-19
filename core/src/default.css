@@ -1,5 +1,7 @@
 @charset "UTF-8";
 html { writing-mode: vertical-rl; -webkit-writing-mode: vertical-rl; -epub-writing-mode: vertical-rl; }
+/* 禁則：小さい仮名（ッ・ゃ）・長音（ー）・〜 も行頭に置かない（対応しないアプリは無視する） */
+html { line-break: strict; -webkit-line-break: strict; -epub-line-break: strict; }
 body { font-family: serif; line-height: 1.8; margin: 0; }
 p { margin: 0; text-align: justify; }
 /* 空行：1行ぶんの空白にする（縦書きでは横方向、横書きでは縦方向）。height: 0 だと空行が見えなくなる */

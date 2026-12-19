@@ -74,8 +74,8 @@ pub fn encode_text(text: &str, enc: TextEncoding, bom: bool) -> Result<Vec<u8>, 
 
 // ---------------------------------------------------------------- 設定
 
-pub(crate) const KNOWN_KEYS: [&str; 10] = ["book", "notes", "css", "writing_mode", "guess_periodicals", "autolink",
-                                "chapter_image", "cover_image", "squeeze_blank_lines", "colophon"];
+pub(crate) const KNOWN_KEYS: [&str; 11] = ["book", "notes", "css", "writing_mode", "guess_periodicals", "autolink",
+                                "chapter_image", "cover_image", "squeeze_blank_lines", "colophon", "proof"];
 
 /// 設定ファイル（TOML）を読む
 pub fn parse_config(text: &str) -> Result<Table, ConvertError> {

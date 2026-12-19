@@ -17,6 +17,8 @@ export interface ConfigForm {
   footnote: NoteForm; endnote: NoteForm; guess_periodicals: boolean; squeeze_blank_lines: boolean;
   chapter_image: string; cover_image: string; colophon: boolean; colophon_title: string;
   colophon_date_label: string; colophon_lines: string;
+  /** 切った校正の項目（設定の [proof] で false のキー） */
+  proof_off: string[];
 }
 
 export interface ConfigEditorHost {
@@ -173,6 +175,16 @@ export function openConfigEditor(host: ConfigEditorHost): Promise<{ name: string
       row(fs, '取り除く行', hl, '注の並びの前の見出し行（例 ＊訳注）。いくつかあれば空白で区切る');
       pl.append(fs);
     }
+    // 校正の指摘（問題の一覧に出すもの。本文は書き換えない）
+    const proofBox = el('fieldset', { class: 'cfg-box' }, el('legend', {}, '校正の指摘'));
+    const proofs: Record<string, HTMLInputElement> = {};
+    for (const [k, label] of core.proof_items() as [string, string][]) {
+      const c = el('input', { type: 'checkbox' });
+      proofs[k] = c;
+      proofBox.append(el('label', { class: 'check cfg-flag' }, c, label));
+    }
+    proofBox.append(el('p', { class: 'note' }, '外した項目は設定の [proof] に false で書きます。コマンドの --proof も同じ設定で指摘します。'));
+    pl.append(proofBox);
     const old = el('fieldset', { class: 'cfg-box' }, el('legend', {}, '以前の原稿のための設定'));
     const flags: Record<string, HTMLInputElement> = {};
     for (const [k, label] of [['guess_periodicals', '漢字以外の直後の《…》を誌名とみなす'],
@@ -228,6 +240,7 @@ export function openConfigEditor(host: ConfigEditorHost): Promise<{ name: string
       }
       for (const [k, c] of Object.entries(flags)) c.checked = (f as any)[k];
       colOn.checked = f.colophon;
+      for (const [k, c] of Object.entries(proofs)) c.checked = !f.proof_off.includes(k);
     }
     function read(): ConfigForm {
       const v = (k: string) => inputs[k].value;
@@ -243,6 +256,7 @@ export function openConfigEditor(host: ConfigEditorHost): Promise<{ name: string
         chapter_image: v('chapter_image'), cover_image: v('cover_image'),
         colophon: colOn.checked, colophon_title: v('colophon_title'), colophon_date_label: v('colophon_date_label'),
         colophon_lines: v('colophon_lines'),
+        proof_off: Object.entries(proofs).filter(([, c]) => !c.checked).map(([k]) => k),
       };
     }
     const formToData = () => core.config_apply(data, read());

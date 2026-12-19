@@ -1,5 +1,7 @@
 //! コマンドで変換する
 //!   egword2epub-rs 入力.txt 画像フォルダ 出力.epub [--config 設定.toml] [--css 体裁.css]
+//! 校正の指摘だけを出す（EPUB は作らない。設定の [proof] で切った項目は見ない）
+//!   egword2epub-rs 入力.txt --proof [--config 設定.toml]
 
 use egword_core::*;
 use std::path::{Path, PathBuf};
@@ -27,38 +29,66 @@ fn fail(msg: &str) -> ! {
     exit(1)
 }
 
+const USAGE: &str = "使い方：egword2epub-rs 入力.txt 画像フォルダ 出力.epub [--config 設定.toml] [--css 体裁.css]
+　　　　egword2epub-rs 入力.txt --proof [--config 設定.toml]（校正の指摘だけを出す）";
+
+fn read_config(config: &Option<String>) -> Table {
+    match config {
+        Some(p) => {
+            let t = std::fs::read_to_string(p).unwrap_or_else(|e| fail(&format!("{}：{}", p, e)));
+            parse_config(&t).unwrap_or_else(|e| fail(&e.0))
+        }
+        None => Table::new(),
+    }
+}
+
+/// 校正の指摘を「入力.txt:行:字目: 理由」の形で出す（字目は 1 から、UTF-16 で数える。アプリの問題の一覧と同じ）
+fn proof(src: &str, config: &Option<String>) {
+    let data = std::fs::read(src).unwrap_or_else(|e| fail(&format!("{}：{}", src, e)));
+    let (text, _, _) = decode_text(&data).unwrap_or_else(|e| fail(&e.0));
+    let opts = proof::ProofOptions::from_config(&read_config(config));
+    // 改行はエディタと同じく \n にそろえる（改ページの記号などはそのまま。行と字の位置をアプリと合わせる）
+    let text = text.replace("\r\n", "\n").replace('\r', "\n");
+    let found = proof::proofread_with(&text, &opts);
+    for (line, start, _, msg) in &found {
+        println!("{}:{}:{}: {}", src, line, start + 1, msg);
+    }
+    eprintln!("校正の指摘 {} 件", found.len());
+}
+
 fn main() {
     let mut args: Vec<String> = std::env::args().skip(1).collect();
     let mut config: Option<String> = None;
     let mut css: Option<String> = None;
     let mut pos: Vec<String> = Vec::new();
+    let mut proof_only = false;
     while !args.is_empty() {
         let a = args.remove(0);
         match a.as_str() {
             "--config" if !args.is_empty() => config = Some(args.remove(0)),
             "--css" if !args.is_empty() => css = Some(args.remove(0)),
+            "--proof" => proof_only = true,
             "-h" | "--help" => {
-                println!("使い方：egword2epub-rs 入力.txt 画像フォルダ 出力.epub [--config 設定.toml] [--css 体裁.css]");
+                println!("{}", USAGE);
                 return;
             }
             _ => pos.push(a),
         }
     }
+    if proof_only {
+        if pos.len() != 1 { eprintln!("{}", USAGE); exit(2); }
+        proof(&pos[0], &config);
+        return;
+    }
     if pos.len() != 3 {
-        eprintln!("使い方：egword2epub-rs 入力.txt 画像フォルダ 出力.epub [--config 設定.toml] [--css 体裁.css]");
+        eprintln!("{}", USAGE);
         exit(2);
     }
     let (src, imgdir, out) = (&pos[0], &pos[1], &pos[2]);
     let data = std::fs::read(src).unwrap_or_else(|e| fail(&format!("{}：{}", src, e)));
     let (text, enc, _) = decode_text(&data).unwrap_or_else(|e| fail(&e.0));
 
-    let conf = match &config {
-        Some(p) => {
-            let t = std::fs::read_to_string(p).unwrap_or_else(|e| fail(&format!("{}：{}", p, e)));
-            parse_config(&t).unwrap_or_else(|e| fail(&e.0))
-        }
-        None => Table::new(),
-    };
+    let conf = read_config(&config);
     // CSS：--css → 設定の css（設定ファイルの場所から見た位置）→ 同梱のもの
     let css_path: Option<PathBuf> = css.map(PathBuf::from).or_else(|| {
         let c = conf.get("css").and_then(|v| v.as_str()).filter(|s| !s.is_empty())?;
