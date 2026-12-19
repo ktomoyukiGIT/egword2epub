@@ -7,7 +7,7 @@ HTML・PDF・練習原稿・注記対応CSVは、[制作ガイド集](docs/manua
 
 **egword の書き出しテキストから、縦書きの EPUB3 を作るアプリです。** egword で編集した原稿を、そのまま EPUB に持っていけます。
 
-**バージョン 0.6.0**：ブラウザ版はすぐに使えます。Mac・Windows・Linux のアプリは、ソースから組み立てるか、GitHub Actions の「build」が作ったもの（署名なし）を使います。変わったことは [CHANGELOG.md](CHANGELOG.md) にあります。
+**バージョン 0.6.1**：ブラウザ版はすぐに使えます。Mac・Windows・Linux のアプリは、ソースから組み立てるか、GitHub Actions の「build」が作ったもの（署名なし）を使います。変わったことは [CHANGELOG.md](CHANGELOG.md) にあります。
 
 [egword Universal 2](https://monokakido.jp/ja/mac)（物書堂）は、macOS 用の日本語ワープロです。さまざまな書式が使え、書いた原稿はそのまま PDF にできます。青空文庫形式（Shift_JIS）のテキストを開くことも、簡易的な青空文庫形式のテキストとして書き出すこともできます。
 
