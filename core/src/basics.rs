@@ -3,7 +3,18 @@
 use crate::py::*;
 use std::sync::LazyLock;
 
-pub const KANJI: &str = "[一-鿿㐀-䶿々〆ヶ〇]";
+/// ルビを｜なしで付けられる漢字一字（正規表現）。拡張漢字（𠮟・𠮷など）、互換漢字（﨑・神など）と、
+/// 異体字を選ぶ見えない符号（異体字セレクタ）の付いた字も含む。is_kanji と同じ範囲にする
+pub const KANJI: &str = r"(?:[一-鿿㐀-䶿\x{F900}-\x{FAFF}\x{20000}-\x{3FFFF}々〆ヶ〇〻][\x{FE00}-\x{FE0F}\x{E0100}-\x{E01EF}]?)";
+
+/// 異体字を選ぶ見えない符号か
+pub fn is_variation_selector(c: char) -> bool { matches!(c as u32, 0xFE00..=0xFE0F | 0xE0100..=0xE01EF) }
+
+/// KANJI と同じ範囲の漢字か（異体字を選ぶ符号は含まない）
+pub fn is_kanji(c: char) -> bool {
+    matches!(c, '々' | '〆' | 'ヶ' | '〇' | '〻')
+        || matches!(c as u32, 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x3FFFF)
+}
 pub const SIZE_PATTERN: &str = "([０-９\\d]+)段階(小さな|大きな)文字";
 
 /// 「１段階小さな文字」→ sho1、「２段階大きな文字」→ dai2（3 段階まで）

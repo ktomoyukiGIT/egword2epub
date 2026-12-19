@@ -227,7 +227,7 @@ impl<'a> Context<'a> {
     }
 }
 
-static PERIODICAL_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("(?m)(^|[^一-鿿㐀-䶿々〆ヶ〇])《([^《》﹅]+)》"));
+static PERIODICAL_RE: LazyLock<Rx> = LazyLock::new(|| Rx::new("(?m)(^|[^一-鿿㐀-䶿\\x{F900}-\\x{FAFF}\\x{20000}-\\x{3FFFF}々〆ヶ〇〻\\x{FE00}-\\x{FE0F}\\x{E0100}-\\x{E01EF}])《([^《》﹅]+)》"));
 
 /// 漢字以外の直後の《…》を誌名とみなす（本書向けの推定）
 pub fn guess_periodicals(raw: &str) -> HashSet<String> {

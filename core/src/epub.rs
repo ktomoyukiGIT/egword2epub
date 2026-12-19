@@ -136,7 +136,7 @@ version=\"1.1\" width=\"100%\" height=\"100%\" viewBox=\"0 0 {cw} {ch}\" preserv
 }
 
 pub fn nav_xhtml(nav: &[NavItem], files: &[OutputFile], toc_file: Option<&str>) -> String {
-    let toc = format!("<nav epub:type=\"toc\" id=\"toc\"><h1>目次</h1><ol>{}</ol></nav>", nav_html(nav));
+    let toc = format!("<nav epub:type=\"toc\" role=\"doc-toc\" id=\"toc\"><h1>目次</h1><ol>{}</ol></nav>", nav_html(nav));
     xhtml("目次", &format!("{}{}", toc, landmarks_html(files, toc_file)), "")
 }
 

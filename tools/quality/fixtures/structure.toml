@@ -1,0 +1,22 @@
+# 架空の書誌（検査用）
+[book]
+title = "検証のための本"
+title_file_as = "けんしょうのためのほん"
+identifier = "urn:uuid:00000000-0000-4000-8000-000000000001"
+language = "ja"
+date = "2026-12-20"
+publisher = "架空出版"
+description = "検査用の架空の本"
+
+[[book.creators]]
+name = "架空太郎"
+role = "aut"
+file_as = "かくうたろう"
+
+[[book.creators]]
+name = "架空花子"
+role = "trl"
+file_as = "かくうはなこ"
+
+[colophon]
+lines = ["検査用の架空の本"]

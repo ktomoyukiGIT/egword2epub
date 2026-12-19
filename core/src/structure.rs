@@ -361,7 +361,7 @@ pub fn build_pages(ctx: &mut Context, raw: &str, pages: &[&str], opts: &Table, f
                 ctx.add_image(&img);
                 format!("<figure class=\"fig\"><img src=\"{}\" alt=\"{}\"/></figure>", image_href(&img), esc(&t))
             };
-            let body = format!("<section epub:type=\"chapter\" aria-label=\"{}\">{}</section>", esc(&t), inner);
+            let body = format!("<section epub:type=\"chapter\" role=\"doc-chapter\" aria-label=\"{}\">{}</section>", esc(&t), inner);
             files.push(OutputFile { name: e.fn_.clone(), xhtml: xhtml(&t, &body, "figpage"), kind: "opener".into() });
         } else if e.kind == "notes" {
             let h = notes_html(ctx, blocks[&pos], pos);

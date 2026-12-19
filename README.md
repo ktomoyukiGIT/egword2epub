@@ -387,7 +387,9 @@ period_before_close = false    # brackets punct_double ruby_bar mixed_width dash
 - egword が書き出した脚注・文末注を、書き出しの形ごとに正しく再現できるか（`core/tests/egword_notes.rs`）。このアプリでいちばん大事なところです。
 - tomBinder・SoraEPUB と共通にした注記（`core/tests/shared_annotations.rs`）と、校正の指摘（`core/src/proof.rs`）。
 - 記録した変換の例（75 例）と設定の窓の 42 例をやり直し、XHTML・目次・OPF・警告・zip の中身まで同じになるか。例はもともと、作者が手元で使っていた Python 版で記録したもので、いまはこの版の出力の記録として扱います。出力を意図して変えたときは `cargo test -p egword_core --test parity -- --ignored update_records` で取り直し、差分を確かめてからコミットします。
-- CI では、見本から作った EPUB を EPUBCheck で検査し、画面の型チェックと組み立ても行います。
+- CI では、見本と検査用の原稿から作った 7 冊の EPUB を EPUBCheck で検査し、画面の型チェックと組み立ても行います。
+
+アクセシビリティ（Ace）と日本語組版の実測は、手元で動かす道具を [tools/quality](tools/quality/README.md) に置いています。
 
 画面を作り直すとき（`app/src/` や `wasm/`・`core/` を変えたとき）は、Node.js と、Rust の WebAssembly の組み立て（`cargo install wasm-bindgen-cli --version 0.2.100`）が要ります。wasm32 の標準ライブラリがなければ、`./build_wasm.sh` が自分で入れます（`rust-src` は要りません）。
 

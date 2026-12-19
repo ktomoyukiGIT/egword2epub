@@ -405,7 +405,7 @@ fn render_ref(ctx: &mut Context, system: &str, n: &str, rp: RenderPos) -> String
     match hit {
         None => format!("<span class=\"{}\">{}</span>", cls, disp),
         Some(h) => format!("<a{} class=\"{}\" id=\"{}\" href=\"{}\">{}</a>",
-                           if popup { " epub:type=\"noteref\"" } else { "" }, cls, rid,
+                           if popup { " epub:type=\"noteref\" role=\"doc-noteref\"" } else { "" }, cls, rid,
                            ctx.notes_blocks[h].href(system, n), disp),
     }
 }

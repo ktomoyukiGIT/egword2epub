@@ -142,8 +142,9 @@ pub fn notes_html(ctx: &mut Context, block: usize, pos: usize) -> String {
         let list = &entries[&key];
         if list.is_empty() { continue; }
         // epub:type でまとまりの種類を、role="heading" で見出しを示す（本文の見出しと数えないリーダのため）
-        let kind = if popup { "footnotes" } else { "endnotes" };
-        out.push(format!("<section class=\"notes {}\" epub:type=\"{}\"><div class=\"notes-title\" role=\"heading\" aria-level=\"2\">{}</div>", section_cls, kind, esc(&label)));
+        // 脚注のまとまりに当たる role はない（一つずつに doc-footnote を付ける）
+        let (kind, role) = if popup { ("footnotes", "") } else { ("endnotes", " role=\"doc-endnotes\"") };
+        out.push(format!("<section class=\"notes {}\" epub:type=\"{}\"{}><div class=\"notes-title\" role=\"heading\" aria-level=\"2\">{}</div>", section_cls, kind, role, esc(&label)));
         for e in list {
             let n = &e.n;
             let mut ps: Vec<String> = Vec::new();
@@ -167,7 +168,7 @@ pub fn notes_html(ctx: &mut Context, block: usize, pos: usize) -> String {
                 }
             }
             if popup {
-                out.push(format!("<aside epub:type=\"footnote\" id=\"{}\" class=\"note\">{}</aside>", anchor, ps.join("")));
+                out.push(format!("<aside epub:type=\"footnote\" role=\"doc-footnote\" id=\"{}\" class=\"note\">{}</aside>", anchor, ps.join("")));
             } else {
                 out.push(format!("<div class=\"note\" id=\"{}\">{}</div>", anchor, ps.join("")));
             }

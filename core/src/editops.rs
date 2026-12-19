@@ -1,14 +1,11 @@
 //! エディタの中身（editops.py）：注記の組み立て・頁の位置・警告の位置
 //! 位置は、画面の側（JavaScript）に合わせて UTF-16 で数える
 
+use crate::basics::{is_kanji, is_variation_selector};
 use crate::convert::normalize;
 use crate::py::*;
 use indexmap::IndexMap;
 use std::sync::LazyLock;
-
-fn is_kanji(c: char) -> bool {
-    matches!(c as u32, 0x3005 | 0x3007 | 0x303B | 0x3400..=0x4DBF | 0x4E00..=0x9FFF | 0xF900..=0xFAFF | 0x20000..=0x3FFFF)
-}
 
 pub fn fullwidth(n: i64) -> String {
     n.to_string().chars().map(|c| match c.to_digit(10) { Some(d) => char::from_u32(0xFF10 + d).unwrap(), None => c }).collect()
@@ -16,8 +13,9 @@ pub fn fullwidth(n: i64) -> String {
 
 /// ルビの注記。親文字が漢字だけで、直前が漢字でなければ「｜」を省く
 pub fn ruby(base: &str, reading: &str, prev: &str) -> String {
-    let all_kanji = !base.is_empty() && base.chars().all(is_kanji);
-    let prev_kanji = prev.chars().last().map(is_kanji).unwrap_or(false);
+    let kanji = |c: char| is_kanji(c) || is_variation_selector(c);
+    let all_kanji = base.chars().next().is_some_and(is_kanji) && base.chars().all(kanji);
+    let prev_kanji = prev.chars().last().is_some_and(kanji);
     if all_kanji && !prev_kanji { format!("{}《{}》", base, reading) } else { format!("｜{}《{}》", base, reading) }
 }
 

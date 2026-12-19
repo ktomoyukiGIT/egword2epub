@@ -1,0 +1,13 @@
+{
+  "version": "1.4.6",
+  "note": "2026-12-20 に実際に確かめた指摘だけ。link-in-text-block は相互参照のリンクに下線を付けない体裁のため。metadata-accessmodesufficient は説明のない図を含む本で、事実に反する値を付けないため",
+  "allowed": {
+    "neko-vertical.epub": {},
+    "neko-horizontal.epub": {},
+    "structure-vertical.epub": { "link-in-text-block": 1 },
+    "structure-horizontal.epub": { "link-in-text-block": 2 },
+    "notes-vertical.epub": {},
+    "notes-horizontal.epub": {},
+    "plain.epub": { "metadata-accessmodesufficient": 1 }
+  }
+}

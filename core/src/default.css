@@ -76,7 +76,9 @@ h4.ko-midashi { font-size: 1.05em; margin-left: 1em; }
   p.chi-line .chi-end { float: right; }
 }
 /* 左のルビ（［＃「X」の左に「Y」のルビ］）。縦書きでは左、横書きでは下に。注記（［＃「X」に「ママ」の注記］）は小さめに */
-.lruby rt { ruby-position: under; -webkit-ruby-position: after; -epub-ruby-position: under; }
+.lruby > ruby, .lruby > ruby > rt { -webkit-ruby-position: after; -epub-ruby-position: under; ruby-position: under; }
+/* 左右両側のルビで、左のルビの中に入った右のルビは、右に戻す（位置の指定は中へ引き継がれるため） */
+.lruby > ruby > ruby, .lruby > ruby > ruby > rt { -webkit-ruby-position: before; -epub-ruby-position: over; ruby-position: over; }
 .chuki rt { font-size: 0.45em; }
 /* 罫囲み（文字は［＃「X」は罫囲み］、範囲は［＃ここから罫囲み］…［＃ここで罫囲み終わり］） */
 span.kakomi { border: 1px solid currentColor; padding: 0 0.1em; }

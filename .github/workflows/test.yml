@@ -21,18 +21,21 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - name: EPUBCheck を取ってくる
+      - name: EPUBCheck を取ってきて、配布物のハッシュを確かめる
         run: |
-          curl -sSL -o epubcheck.zip https://github.com/w3c/epubcheck/releases/download/v5.2.1/epubcheck-5.2.1.zip
-          unzip -q epubcheck.zip
-      - name: 見本を縦書きと横書きで書き出して確かめる
-        run: |
-          cargo build --release -p egword2epub-rs
-          mkdir -p out
-          ./target/release/egword2epub-rs sample/neko-done.txt sample out/neko.epub --config sample/neko.toml
-          printf 'writing_mode = "horizontal"\n' > out/yoko.toml
-          ./target/release/egword2epub-rs sample/neko-done.txt sample out/neko-yoko.epub --config out/yoko.toml
-          for f in out/*.epub; do java -jar epubcheck-5.2.1/epubcheck.jar --failonwarnings "$f"; done
+          mkdir -p target/quality-tools
+          curl -sSL --fail --retry 3 -o target/quality-tools/epubcheck.zip https://github.com/w3c/epubcheck/releases/download/v5.4.0/epubcheck-5.4.0.zip
+          echo '33350c61038e71dfb3d45a76aed04bf5481e6d5500cb780f6e98db8bbd15a28c  target/quality-tools/epubcheck.zip' | sha256sum --check
+          unzip -q target/quality-tools/epubcheck.zip -d target/quality-tools
+      - name: 検査の道具そのもののテスト
+        run: python3 tools/quality/test_epub_validation.py
+      - name: 見本と検査用の原稿を縦書きと横書きで書き出して確かめる（警告も不合格、壊した本での確認つき）
+        run: python3 tools/quality/epubcheck.py target/quality-tools/epubcheck-5.4.0/epubcheck.jar --self-test --timeout 600
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: epubcheck-reports
+          path: target/epubcheck
 
   # 画面（TypeScript）の型を確かめ、WebAssembly とあわせて組み立てられるか確かめる
   app:
