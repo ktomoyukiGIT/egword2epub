@@ -1,5 +1,5 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜操作マニュアル</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 01</p><nav aria-label="章目次"><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 01</div><p class="product">egword2EPUB</p><h1>操作マニュアル</h1><p class="edition">0.6.1 ｜ 2026.12.20</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="user-manual.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></div><p>原稿を整え、注記を入れ、一冊のEPUBに仕上げる。</p>
-<p>対象：0.6.1 ／ 2026年12月20日版。本文中の「Mod」はMacでは⌘、Windows・LinuxではCtrlです。</p>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜操作マニュアル</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 01</p><nav aria-label="章目次"><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 01</div><p class="product">egword2EPUB</p><h1>操作マニュアル</h1><p class="edition">0.7.0 ｜ 2026.12.20</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egword2EPUB_操作マニュアル.pdf">印刷用PDF</a><a href="user-manual.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　制作を始める前に</a><a href="#chapter-2">02　使う環境を選ぶ</a><a href="#chapter-3">03　画面の見方</a><a href="#chapter-4">04　練習：短い一冊を完成させる</a><a href="#chapter-5">05　原稿を開く・新規に書く</a><a href="#chapter-6">06　編集・検索・表示設定</a><a href="#chapter-7">07　注記を付ける三つの方法</a><a href="#chapter-8">08　ルビ・文字装飾・校訂</a><a href="#chapter-9">09　章・見出し・三つの目次</a><a href="#chapter-10">10　字下げ・字上げ・配置</a><a href="#chapter-11">11　表紙・章扉・図版・説明文</a><a href="#chapter-12">12　脚注・文末注・割注</a><a href="#chapter-13">13　リスト・表・参照リンク</a><a href="#chapter-14">14　書誌・設定TOML・奥付</a><a href="#chapter-15">15　問題表示と校正</a><a href="#chapter-16">16　プレビュー・別窓・通し読み</a><a href="#chapter-17">17　保存・再開・バックアップ</a><a href="#chapter-18">18　書き出しと完成確認</a><a href="#chapter-19">19　スマートフォンで使う</a><a href="#chapter-20">20　CLIとショートカット早見</a></div><p>原稿を整え、注記を入れ、一冊のEPUBに仕上げる。</p>
+<p>対象：0.7.0 ／ 2026年12月24日版。本文中の「Mod」はMacでは⌘、Windows・LinuxではCtrlです。</p>
 <h2 id="chapter-1">01　制作を始める前に</h2>
 <p>egword2EPUBは、egword Universal 2から書き出したテキストや、青空文庫形式の注記を含むテキストから、リフロー型のEPUB 3を作るアプリです。縦書きが既定で、横書きも指定できます。本文はエディタで編集し、注記の結果をプレビューで確認します。</p>
 <p>紙の用紙サイズや行数を固定する形式ではありません。読書アプリの画面幅・文字サイズによって、行やページの切れ目は変わります。本書の「頁」は主に原稿の改ページによる区切りを指し、端末の表示ページ数とは一致しません。</p>
@@ -123,6 +123,7 @@
 <p>「開く」（Mod+O）でテキストを読み込みます。egwordの文書ファイルやPDFを直接変換する機能ではありません。egwordでは先に「ファイル → 書き出し… → テキスト形式」で書き出します。</p>
 <p>推奨はUTF-8・LFです。現行コアはUTF-8、Shift_JIS（CP932）、BOM付きUTF-16を読みます。BOMなしUTF-16は自動判別の対象ではありません。文字コードを判別できない場合は変換できません。文字化けしたまま保存せず、原稿側からUTF-8で再出力してください。</p>
 <p>テキストファイルを画面に落としても開けます。画像を落とすと画像の一覧に加わり、画像のフォルダを落とすとそのフォルダを使います。設定ファイル（.toml）は、設定の css に書いた CSS といっしょに落とします。デスクトップ版ではFinderの「このアプリケーションで開く」からも開け、すでに開いている窓で読み込みます。ファイルのメニューの「最近使ったファイル」から、前に使った原稿を開き直せます。ブラウザ版で落としたテキストは、保存するときに保存先を選びます。</p>
+<p>egwordが書き出した傍点（<code>しとしと《﹅﹅﹅﹅》</code>）は、開くときと「本文を取り込み直す…」のときに、傍点の注記（<code>しとしと［＃「しとしと」に傍点］</code>）へ自動で直ります。Mod+Zで一度に戻せます。「編集」のメニューか上段の「…」の「取り込むときに傍点を注記に直す」で切れ、切ったままでも「傍点のルビを注記に直す」でいつでも直せます。直しても直さなくても、できるEPUBの傍点は同じです。</p>
 <p>「新規」で空の原稿を作れます。未保存の変更があるときは、保存・破棄の確認に従います。最初の保存時に分かりやすい名前を付けてください。</p>
 <p>デスクトップ版は原稿と同じフォルダの画像を初期選択し、原稿ごとの画像・設定の指定を記憶します。移動・改名したファイルは再選択します。ブラウザで再開するときも、画像と設定を確認してください。</p>
 <h2 id="chapter-6">06　編集・検索・表示設定</h2>
@@ -171,12 +172,13 @@
 ｜取り扱い《とりあつかい》
 ｜にんにく《ガーリック》
 </code></pre>
+<p>egwordの書き出しには、ルビの範囲が出ません。<code>意気消沈《しょうちん》</code>の読みは、そのままでは「意気消沈」の全体に付きます。「ルビの範囲を確かめる…」（「編集」のメニューか上段の「…」）は、読みが漢字の数に足りない所を並べます。ルビの付く文字を選んで「原稿に入れる」を押すと、<code>意気｜消沈《しょうちん》</code>のように<code>｜</code>が入ります。候補は推定なので、すべてのずれを見つけるものではありません。カタカナの読みは調べません。</p>
 <p>傍点9種、傍線5種、太字、斜体、縦中横、罫囲み、上付き・下付きなどを付けられます。数字の向きを整えたい箇所だけ縦中横にします。長い数字や英単語をすべて縦中横にすると読みにくくなります。</p>
 <p>「左にルビ…」と「『ママ』などの注記…」は、本文の脇に小さく文字を表示します。一方、「校訂（本には出ない）」の「底本では…」「ママ」は原稿上の記録で、注記そのものはEPUBに表示されません。</p>
 <pre><code class="language-text">誤字［＃「誤字」に「ママ」の注記］
 訂正後［＃「訂正後」は底本では「訂正前」］
 </code></pre>
-<p>誌名などの《》をルビと区別するには<code>《《誌名》》</code>と書きます。外字はUnicode符号位置、JIS X 0213の面区点、画像外字を扱えます。外字の字形は端末のフォントにも依存します。</p>
+<p>誌名などの《》をルビと区別するには<code>《《誌名》》</code>と書きます。原稿に多いときは「《　》を誌名とルビに仕分ける…」で、同じ名をまとめて、誌名か、ルビ（<code>｜親文字《読み》</code>）かを選べます。<code>雑誌《誌名》</code>のように漢字の直後にあって、いまはルビになっている所には、その印が出ます。ルビを選んだときは、親文字の欄を確かめてください。外字はUnicode符号位置、JIS X 0213の面区点、画像外字を扱えます。外字の字形は端末のフォントにも依存します。</p>
 <h2 id="chapter-9">09　章・見出し・三つの目次</h2>
 <p><img src="assets/outline.png" alt="左の目次欄から章や見出しへ移動する"></p>
 <p>混同しやすい三つを分けて確認します。</p>
@@ -210,7 +212,9 @@
 　本文。
 </code></pre>
 <p>階層の区切りは全角<code>／</code>です。大・中・小見出しのうち、原稿で使われている最上位の段階で本文ファイルを分割します。小さい見出しだけの原稿では、その段階が分割基準になります。同行見出し・窓見出しは本文の飾りで、通常の目次に載りません。</p>
-<p>既存の「目次」で始まる頁には、項目の題名と一致する行へ自動リンクを付ける機能があります。紙のページ番号付きの目次は一致しないことがあるため、電子版では自動生成目次を勧めます。目次が最初の頁だけになる場合は、章・見出しの注記を確認します。</p>
+<p>既存の「目次」で始まる頁には、項目の題名と一致する行へ自動リンクを付ける機能があります。紙のページ番号付きの目次は一致しないことがあるため、電子版では自動生成目次を勧めます。</p>
+<p>egwordで作った目次の頁（「目次」で始まり、題と頁の番号が並ぶ頁）があれば、「目次の頁から章を付ける…」で章をまとめて付けられます。題と、推定した始まりの頁が並びます。違う所は選び直し、章にしないものは「（入れない）」にします。「頁の番号から推定」とある行は、特によく確かめてください。「原稿に入れる」を押すと、それぞれの頁の頭に<code>［＃章：題］</code>が入り、目次の頁の項目は<code>［＃目次］</code>に替わります（窓の下の印で、替えないこともできます）。</p>
+<p>目次が最初の頁だけになる場合は、章・見出しの注記を確認します。</p>
 <h2 id="chapter-10">10　字下げ・字上げ・配置</h2>
 <p>縦書きの「天」は行頭の上、「地」は行末の下です。横書きでは行頭の左と行末の右に対応します。全角空白の字下げと、注記で指定した字下げが重ならないか確認してください。</p>
 <pre><code class="language-text">［＃ここから２字下げ、折り返して３字下げ、地から２字上げ］
@@ -341,7 +345,7 @@ lines = [&quot;本書は操作練習用の創作です。&quot;]
 <td>正式な書き方、リファレンスの範囲</td>
 </tr>
 </tbody></table>
-<p>「校正の指摘も出す」を有効にすると、括弧の対応、句読点の重なり、全角・半角が混じった英数字、ルビのない縦線、奇数個の長いダーシ、奇数個の三点リーダ「…」、「！」「？」のあとの空きの不足、閉じ括弧の直前の「、」「。」を調べます。項目は設定画面の「組版と注」にある「校正の指摘」で一つずつ外せます（設定TOMLの<code>[proof]</code>に<code>false</code>で入ります。例：<code>period_before_close = false</code>）。指摘は原稿を自動修正しません。会話や表現上の意図もあるため、内容を読んで判断します。すべての誤字・脱字を検出するものではありません。</p>
+<p>「校正の指摘も出す」を有効にすると、括弧の対応、句読点の重なり、全角・半角が混じった英数字、ルビのない縦線、ルビの範囲の広すぎ、奇数個の長いダーシ、奇数個の三点リーダ「…」、「！」「？」のあとの空きの不足、閉じ括弧の直前の「、」「。」を調べます。項目は設定画面の「組版と注」にある「校正の指摘」で一つずつ外せます（設定TOMLの<code>[proof]</code>に<code>false</code>で入ります。例：<code>period_before_close = false</code>）。指摘は原稿を自動修正しません。会話や表現上の意図もあるため、内容を読んで判断します。すべての誤字・脱字を検出するものではありません。</p>
 <p>警告のある原稿でも変換を継続する場合があります。一方、TOMLの構文エラーや注の書式衝突などは変換を停止します。「EPUBが保存できた」と「問題がない」は別々に確認します。</p>
 <h2 id="chapter-16">16　プレビュー・別窓・通し読み</h2>
 <p><img src="assets/reader.png" alt="通し読みで本全体を続けて確認する"></p>
@@ -442,4 +446,4 @@ lines = [&quot;本書は操作練習用の創作です。&quot;]
 </tr>
 </tbody></table>
 <p>ブラウザ自身が使うショートカットは、フォーカスや環境によってアプリへ届かないことがあります。その場合は画面のボタンを使います。</p>
-<footer>egword2EPUB 0.6.1 ｜ 原稿から、一冊へ。<br>2026年12月20日版</footer></main></body></html>
+<footer>egword2EPUB 0.7.0 ｜ 原稿から、一冊へ。<br>2026年12月24日版</footer></main></body></html>
