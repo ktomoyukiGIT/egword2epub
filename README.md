@@ -13,9 +13,10 @@ HTML・PDF・練習原稿・注記対応CSVは、[制作ガイド集](docs/manua
 
 このアプリは、egword から書き出したテキストに章の区切りなどの注記を少し書き足して、縦書きの EPUB3 にするものです。
 
-- egword が書き出すルビと傍点（ルビの形で書き出されるもの）は、そのまま生きます。ルビによっては、範囲を「｜」で示す必要があります。
+- egword が書き出すルビと傍点（ルビの形で書き出されるもの）は、そのまま生きます。ルビによっては、範囲を「｜」で示す必要があります（「編集」の「ルビの範囲を確かめる…」「《　》を誌名とルビに仕分ける…」で、まとめて直せます）。
 - 脚注と文末注は、書き出されたままの形から自動で見分け、本文と相互にリンクします。注の番号は自動で縦中横になります。
 - 改ページとセクション区切りは、そのまま頁の区切りになります。
+- egword の目次の頁があれば、「編集」の「目次の頁から章を付ける…」で、章の区切りをまとめて付けられます。
 - 図版は、注記を書き足すと入ります。
 
 書き足す注記は、青空文庫の形式です。姉妹アプリの [tomBinder](https://github.com/ktomoyukiGIT/tomBinder)（自炊した本の OCR から青空文庫形式のテキストを組み立てるアプリ）と [SoraEPUB](https://github.com/ktomoyukiGIT/SoraEPUB)（青空文庫形式から EPUB を作るエディタ）と、拡張の注記の書き方をそろえてあります。egword を使っていなくても、同じ書き方のテキスト（UTF-8 または Shift_JIS）であれば、一から書いたものでも、tomBinder で組み立てたものでも、編集して変換できます。注記の全体は [docs/annotations.md](docs/annotations.md) にまとめてあります。
@@ -341,7 +342,7 @@ heading_lines = []
 lines = ["底本：……"]
 
 [proof]                        # 校正の指摘のうち、見ない項目を false に（書かなければすべて見る）
-period_before_close = false    # brackets punct_double ruby_bar mixed_width dash ellipsis
+period_before_close = false    # brackets punct_double ruby_bar ruby_range mixed_width dash ellipsis
                                # space_after_mark comma_before_close period_before_close
 ```
 

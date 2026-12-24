@@ -323,7 +323,8 @@ pub fn parse_inline(ctx: &mut Context, text: &str) -> Vec<Node> {
             }
         } else if has(&m, "per") {
             let pname = gn(&m, "pname").unwrap();
-            if !ctx.periodicals.contains(pname) {
+            // 凡例の「《　》」のように中が空きだけのものは、記号そのものの話なので知らせない
+            if !ctx.periodicals.contains(pname) && !py_strip(pname).is_empty() {
                 let before = suffix_chars(&text[..start(&m)], 6);
                 let tail = if before.is_empty() { "" } else { suffix_chars(before, 2) };
                 ctx.warn(format!(

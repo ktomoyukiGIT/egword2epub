@@ -193,6 +193,16 @@ pub fn source_position(text: &str, from: u32, to: u32, needle: &str) -> Option<V
 #[wasm_bindgen]
 pub fn dots_to_annotations(text: &str) -> JsValue { to_js(&egword_core::dots::dots_to_annotations(text)) }
 
+/// 目次の頁から、章の題と始まりの頁を推定する
+#[wasm_bindgen]
+pub fn chapter_plan(text: &str) -> JsValue { to_js(&egword_core::tidy::chapter_plan(text)) }
+/// 範囲が広すぎるかもしれないルビ
+#[wasm_bindgen]
+pub fn ruby_ranges(text: &str) -> JsValue { to_js(&egword_core::tidy::ruby_ranges(text)) }
+/// ルビにも誌名にもなっていない《…》のまとまり
+#[wasm_bindgen]
+pub fn brackets(text: &str) -> JsValue { to_js(&egword_core::tidy::brackets(text)) }
+
 /// 飾りを付けた文字列とカーソルの位置（[文字列, 位置]）
 #[wasm_bindgen]
 pub fn decorate(name: &str, selection: &str) -> JsValue { to_js(&editops::decorate(name, selection)) }

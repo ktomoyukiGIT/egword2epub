@@ -22,6 +22,7 @@ pub mod notes;
 pub mod proof;
 pub mod py;
 pub mod structure;
+pub mod tidy;
 
 pub use context::{ConvertError, ImageSource, Table, Warning};
 pub use convert::{build_book, decode_text, encode_text, normalize, parse_config, ConvertInput, TextEncoding, DEFAULT_CSS};

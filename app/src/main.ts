@@ -15,6 +15,7 @@ import { Action, PALETTE } from './palette';
 import { ConfigFile, ImageSet, TextFile, WORK_EXT, basename, dirname, isWorkName, platform, relativePath, resolveRelative } from './platform';
 import { OutlineItem, markOutline, renderOutline } from './outline';
 import { Preview, PreviewBook } from './preview';
+import { BracketGroup, Change, ChapterPlan, RubyRange, chooseChapters, chooseRubyRanges, sortBrackets } from './tidy';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const store = {
@@ -46,6 +47,7 @@ let problems: Problem[] = [];
 let built = false;
 let book: PreviewBook | null = null;   // 最後に変換した本（プレビュー・別の窓・通し読みで同じものを使う）
 let autoPreview = store.get('autoPreview') !== 'off';
+let autoDots = store.get('autoDots') !== 'off';   // 取り込むときに、傍点のルビを注記に直す
 let showProof = store.get('proof') !== 'off';
 let fontPx = parseInt(store.get('fontPx') || '16', 10) || 16;
 let convertTimer: number | undefined;
@@ -523,6 +525,7 @@ async function loadText(f: TextFile) {
     }
   }
   finishLoad();
+  if (autoDots) { const done = dotsToAnnotations(); if (done) setStatus(done); }
 }
 
 function finishLoad() {
@@ -631,7 +634,8 @@ async function reimportBody() {
   if (isWorkName(f!.name)) { await message('テキストを選んでください', '作業ファイルではなく、egword から書き出したテキストを選んでください。'); return; }
   let d: { text: string; encoding: string };
   try { d = core.decode_text(f!.bytes); } catch (e) { await message('読めませんでした', String(e)); return; }
-  const body = d.text.replace(/\r\n?/g, '\n');
+  let body = d.text.replace(/\r\n?/g, '\n');
+  if (autoDots) body = (core.dots_to_annotations(body) as [string, number, number])[0];
   if (body === text()) { setStatus('本文は同じでした（入れ替えていません）'); }
   else {
     view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: body }, selection: { anchor: 0 },
@@ -1174,23 +1178,55 @@ async function editAppearance() {
   store.set('appearance', JSON.stringify(appearance));
 }
 
-/** ルビの形の傍点（しとしと《﹅﹅﹅﹅》）を、すべて傍点の注記に直す */
-async function convertDots() {
-  const before = text();
-  const [after, done, left] = core.dots_to_annotations(before) as [string, number, number];
-  const rest = left ? `（${left} か所は、付ける文字が決められないのでそのまま）` : '';
-  if (!done) { await message('傍点のルビを注記に直す', left ? `直せる所がありませんでした${rest}。` : 'ルビの形の傍点（《﹅﹅﹅》）はありませんでした。'); return; }
-  // 変わった行だけを入れ替える（カーソルや表示の位置を保つ。行の数は変わらない）
+/** 行の数の変わらない書き換え：変わった行だけを入れ替える（カーソルや表示の位置を保つ） */
+function replaceLines(after: string, userEvent: string) {
   const lines = after.split('\n');
-  const changes = before.split('\n').flatMap((l, i) => {
+  const changes = text().split('\n').flatMap((l, i) => {
     if (l === lines[i]) return [];
     const at = view.state.doc.line(i + 1);
     return [{ from: at.from, to: at.to, insert: lines[i] }];
   });
-  view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.dots' });
-  setStatus(`傍点 ${done} か所を注記に直しました${rest}。${isMac ? '⌘Z' : 'Ctrl+Z'} で戻せます`);
+  view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent });
+}
+
+const undoHint = () => `${isMac ? '⌘Z' : 'Ctrl+Z'} で戻せます`;
+
+/** ルビの形の傍点（しとしと《﹅﹅﹅﹅》）を、すべて傍点の注記に直す。返り値は知らせる文（直すものがなければ空） */
+function dotsToAnnotations(): string {
+  const [after, done, left] = core.dots_to_annotations(text()) as [string, number, number];
+  if (!done) return '';
+  replaceLines(after, 'input.dots');
+  return `傍点 ${done} か所を注記に直しました${left ? `（${left} か所は、付ける文字が決められないのでそのまま）` : ''}。${undoHint()}`;
+}
+
+async function convertDots() {
+  const done = dotsToAnnotations();
+  if (done) setStatus(done);
+  else await message('傍点のルビを注記に直す', text().includes('《﹅') ? '付ける文字の決められる傍点がありませんでした。' : 'ルビの形の傍点（《﹅﹅﹅》）はありませんでした。');
   view.focus();
 }
+
+function toggleAutoDots() { autoDots = !autoDots; store.set('autoDots', autoDots ? 'on' : 'off'); installMenu(); setStatus(`取り込むときに、傍点のルビを注記に${autoDots ? '直します' : '直しません'}`); }
+
+/** 書き出しを整える窓の結果を、一度で戻せる形で原稿に入れる */
+async function tidy<T>(title: string, found: T[], none: string, open: (found: T[]) => Promise<Change[] | null>) {
+  if (!found.length) { await message(title, none); return; }
+  const before = view.state.doc;
+  const changes = await open(found);
+  if (changes?.length && view.state.doc === before) {
+    view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.tidy' });
+    setStatus(`${title}：${changes.length} か所を直しました。${undoHint()}`);
+  }
+  view.focus();
+}
+
+function tidyChapters() {
+  const plan = core.chapter_plan(text()) as ChapterPlan;
+  return tidy(COMMANDS['edit.chapters'].label.replace('…', ''), plan.chapters,
+    '目次の頁が見つかりませんでした。「目次」で始まり、題と頁の番号が並ぶ頁を探します。', () => chooseChapters(plan));
+}
+const tidyRuby = () => tidy('ルビの範囲を確かめる', core.ruby_ranges(text()) as RubyRange[], '範囲の怪しいルビは見つかりませんでした。', chooseRubyRanges);
+const tidyBrackets = () => tidy('《　》を仕分ける', core.brackets(text()) as BracketGroup[], '仕分けの要る《　》はありませんでした。', sortBrackets);
 
 async function revealDoc() {
   if (platform.kind !== 'desktop' || !doc?.path) { await message(revealLabel(), '保存したテキストを開いているときに使えます。'); return; }
@@ -1219,7 +1255,11 @@ const COMMANDS: Record<string, Command> = {
   'edit.redo': { label: 'やり直す', run: () => { if (editorFocused() || !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)) redo(view); else document.execCommand('redo'); } },
   'edit.find': { label: '探す・置き換え…', run: () => openSearchPanel(view), key: 'Mod-f' },
   'edit.ruby': { label: 'ルビ…', run: () => perform({ t: 'ruby' }), key: 'Mod-r' },
+  'edit.chapters': { label: '目次の頁から章を付ける…', run: tidyChapters },
+  'edit.rubyRange': { label: 'ルビの範囲を確かめる…', run: tidyRuby },
+  'edit.brackets': { label: '《　》を誌名とルビに仕分ける…', run: tidyBrackets },
   'edit.dots': { label: '傍点のルビを注記に直す', run: convertDots },
+  'edit.autoDots': { label: '取り込むときに傍点を注記に直す', run: toggleAutoDots, check: () => autoDots },
   'view.check': { label: '調べる（問題の一覧を作り直す）', run: () => { convert(); if (isNarrow() && problems.length) showTab('problems'); }, key: 'Mod-k', keys: ['Mod-Shift-p'] },
   'view.nextProblem': { label: '次の問題', run: () => (searchPanelOpen(view.state) ? findNext(view) : stepProblem(1)), key: 'Mod-g' },
   'view.prevProblem': { label: '前の問題', run: () => (searchPanelOpen(view.state) ? findPrevious(view) : stepProblem(-1)), key: 'Mod-Shift-g' },
@@ -1368,7 +1408,11 @@ function wire() {
       { ...cmd('file.reimport', 'egword から書き出し直したテキストで、本文だけを入れ替える'), disabled: !work },
       cmd('file.exportBody', '本文だけをテキストに書き出す'),
       { sep: true },
+      cmd('edit.chapters', '目次の頁の題を読み、章の始まりを推定する'),
+      cmd('edit.rubyRange', '熟語の一部だけのルビが、熟語の全体に付いていないか'),
+      cmd('edit.brackets', '誌名《《 》》か、漢字以外に付いたルビか'),
       cmd('edit.dots', 'egword が書き出した「文字《﹅﹅》」を「文字［＃「文字」に傍点］」に'),
+      cmd('edit.autoDots', autoDots ? 'いまは入。押すと切る' : 'いまは切。押すと入れる'),
       { sep: true },
       cmd('file.saveAs'),
       cmd('file.drafts'),

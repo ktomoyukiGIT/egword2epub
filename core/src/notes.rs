@@ -134,11 +134,15 @@ fn cont(ctx: &mut Context, b: &str, blk: Option<&BlockSpec>, rp: RenderPos) -> S
     format!("<p class=\"nc\">{}</p>", render_inline(ctx, &nodes, rp))
 }
 
-pub fn notes_html(ctx: &mut Context, block: usize, pos: usize) -> String {
+/// 注の並びの頁。head は、注の前にあった見出しの行（「＊訳注」など。なければ空）
+pub fn notes_html(ctx: &mut Context, block: usize, pos: usize, head: &str) -> String {
     let rp = RenderPos { pos, mode: "note" };
     let text = ctx.notes_blocks[block].text.clone();
     let entries = parse_notes(ctx, &text);
     let mut out: Vec<String> = Vec::new();
+    if !head.is_empty() {
+        out.push(format!("<div class=\"notes-title\" role=\"heading\" aria-level=\"2\">{}</div>", esc(head)));
+    }
     let systems: Vec<(String, String, String, String, String, String, bool)> = ctx.systems.iter()
         .map(|s| (s.key.clone(), s.section_cls.clone(), s.label.clone(), s.cls.clone(), s.prefix.clone(), s.suffix.clone(), s.popup))
         .collect();

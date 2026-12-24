@@ -117,3 +117,17 @@ fn dots_at_the_head_of_a_note() {
     assert!(notes.contains("<span class=\"bouten\">しとしと</span>降る") && notes.contains("<span class=\"bouten\">ほら</span>話"), "{}", notes);
     assert!(messages(&b).is_empty(), "{:?}", messages(&b));
 }
+
+#[test]
+fn a_heading_before_the_notes_is_not_a_page() {
+    // 「＊訳注」だけの頁は作らず、注の頁の見出しにする
+    let b = build("［＃章：一］\n　本文※1。\n\u{0C}＊訳注\n※1 注。\n", "");
+    let names: Vec<&str> = b.files.iter().map(|f| f.name.as_str()).filter(|n| n.starts_with('p')).collect();
+    assert_eq!(names, vec!["p001.xhtml", "p002.xhtml"]);
+    let notes = page(&b, "p002.xhtml");
+    assert!(notes.contains("role=\"heading\" aria-level=\"2\">＊訳注</div>") && notes.contains("id=\"gn1\""), "{}", notes);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+    // 見出しのほかに本文があれば、いままでどおり
+    let b = build("［＃章：一］\n　本文※1。\n\u{0C}　続き。\n＊訳注\n※1 注。\n", "");
+    assert!(page(&b, "p002.xhtml").contains("＊訳注") && page(&b, "p003.xhtml").contains("id=\"gn1\""));
+}

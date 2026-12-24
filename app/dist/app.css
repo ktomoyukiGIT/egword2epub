@@ -307,3 +307,18 @@ dialog.dlg .field.check span { color: inherit; }
 .pv-foot { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-top: 1px solid var(--line); font-size: 12px; }
 .pv-foot .spacer { flex: 1; }
 #pv-zoom-reset { min-width: 4.5em; font-variant-numeric: tabular-nums; }
+/* egword の書き出しを整える窓（tidy.ts） */
+dialog.dlg.tidy { width: min(860px, calc(100vw - 32px)); }
+.tidy-list { max-height: 56vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; margin: 8px 0; }
+.tidy-row { display: grid; gap: 4px 10px; align-items: center; padding: 7px 10px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.tidy-row:last-child { border-bottom: 0; }
+.tidy-row > * { min-width: 0; }
+.tidy-row.chapter { grid-template-columns: 5fr 6fr 8.5em; }
+.tidy-row.ruby { grid-template-columns: 4.5em 5fr 4fr; }
+.tidy-row.bracket { grid-template-columns: 1fr 1fr; }
+.tidy-row.bracket details { grid-column: 1 / -1; font-size: 13px; }
+.tidy-kind { display: flex; gap: 6px; }
+.tidy-kind select { flex: none; }
+.tidy-use { display: flex; gap: 6px; align-items: baseline; padding: 2px 0 2px 1em; }
+.tidy small.doubt { color: var(--bad); }
+@media (max-width: 640px) { .tidy-row.chapter, .tidy-row.ruby, .tidy-row.bracket { grid-template-columns: 1fr; } }

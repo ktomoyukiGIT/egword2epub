@@ -160,6 +160,11 @@ impl<'o> Planner<'o> {
             if !t.is_empty() { self.chapter = t; }
         }
         let (mut body, notes) = split_notes(ctx, &lines.join("\n"));
+        // 「＊訳注」のような見出しだけが注の前にあるときは、その行だけの頁を作らず、注の頁の見出しにする
+        let notes_head = if notes.is_some() && declared.is_empty() && crate::tidy::is_note_heading(py_strip(&body)) {
+            let skipped = body.split('\n').count();
+            Some((std::mem::take(&mut body), skipped))
+        } else { None };
         if !py_strip(&body).is_empty() {
             let lead = if after_opener { (raw.len() - lstrip_chars(raw, "\n").len()).saturating_sub(1) } else { 0 };
             if get_truthy(self.opts, "squeeze_blank_lines") && self.chapter_started
@@ -178,6 +183,10 @@ impl<'o> Planner<'o> {
             e.chapter = self.chapter.clone();
             // 注は本文の末尾に付く。位置は本文の行数ぶん後ろとする
             e.line = line + body.split('\n').count();
+            if let Some((head, skipped)) = notes_head {
+                e.title = py_strip(&head).to_string();
+                e.line = line + skipped;
+            }
             self.plan.push(e);
         }
     }
@@ -364,7 +373,7 @@ pub fn build_pages(ctx: &mut Context, raw: &str, pages: &[&str], opts: &Table, f
             let body = format!("<section epub:type=\"chapter\" role=\"doc-chapter\" aria-label=\"{}\">{}</section>", esc(&t), inner);
             files.push(OutputFile { name: e.fn_.clone(), xhtml: xhtml(&t, &body, "figpage"), kind: "opener".into() });
         } else if e.kind == "notes" {
-            let h = notes_html(ctx, blocks[&pos], pos);
+            let h = notes_html(ctx, blocks[&pos], pos, &e.title);
             files.push(OutputFile { name: e.fn_.clone(), xhtml: xhtml("注", &h, ""), kind: "notes".into() });
         } else {
             let (x, first) = text_page(ctx, e, pos);

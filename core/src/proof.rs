@@ -6,6 +6,7 @@
 //!   段落の終わりで開いたままでも、次の段落が同じ括弧で始まるもの（段落をまたぐ会話）は出さない
 //! - 句読点の重なり：。。 、、 。、 、。
 //! - ｜のあと 20 字以内にルビ（《）がない
+//! - ｜のないルビで、よみが漢字の数に足りない（熟語の一部だけのルビが、熟語の全体に付く）
 //! - 一つの語の中で全角と半角の英数字が混ざっている（ＯＦF、１２3 など）
 //! - ダーシ（―）の続きが 3 字以上の奇数
 //! - 三点リーダ（…）の続きが奇数
@@ -19,10 +20,11 @@
 pub type Finding = (usize, usize, usize, String);
 
 /// 校正の項目：(設定のキー, 画面の名前)。並びは画面の並び
-pub const PROOF_ITEMS: [(&str, &str); 9] = [
+pub const PROOF_ITEMS: [(&str, &str); 10] = [
     ("brackets", "括弧の対"),
     ("punct_double", "句読点の重なり"),
     ("ruby_bar", "「｜」のあとのルビ"),
+    ("ruby_range", "ルビの範囲"),
     ("mixed_width", "全角と半角の英数字の混ざり"),
     ("dash", "ダーシ「―」の数"),
     ("ellipsis", "三点リーダ「…」の数"),
@@ -138,6 +140,10 @@ pub fn proofread_with(text: &str, opts: &ProofOptions) -> Vec<Finding> {
                 let ok = orig[i + 1..orig.len().min(i + 22)].iter().take_while(|c| **c != '｜' && **c != '［').any(|c| *c == '《');
                 if !ok { out.push((ln, col(m, i), col(m, i + 1), "校正：「｜」のあと 20 字以内にルビ（《…》）がない".into())); }
             }
+        }
+        // 熟語の一部だけに付いていたかもしれないルビ
+        if opts.on("ruby_range") && lines[li].contains('《') {
+            out.extend(crate::tidy::ruby_range_in_line(lines[li]).into_iter().map(|(a, b, msg)| (ln, a, b, msg)));
         }
         // 全角と半角の英数字の混ざった語
         let mut i = 0;
