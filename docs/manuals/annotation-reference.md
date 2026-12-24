@@ -137,6 +137,60 @@
 
 実装：inline.rs。変換成功・警告0件。XML・ID・参照検査済み。
 
+### 拡張漢字のルビ
+
+分類：ルビ ／ 由来：青空文庫
+
+拡張漢字を含む連続した漢字全体へルビを付けます。
+
+```text
+𠮷野家《よしのや》へ。
+```
+
+![実生成EPUBの表示例](assets/ruby-extended.png)
+
+注意：0.6.1以降。字形は端末のフォントに依存します。部分だけに付けるときは｜を使います。
+
+[入力原稿](reference/ruby-extended.txt) ／ [設定](reference/ruby-extended.toml) ／ [実生成EPUB](reference/ruby-extended.epub)
+
+実装：basics.rs / inline.rs。変換成功・警告0件。XML・ID・参照検査済み。
+
+### 互換漢字のルビ
+
+分類：ルビ ／ 由来：青空文庫
+
+互換漢字も親文字の範囲に含めます。
+
+```text
+山﨑《やまざき》氏。
+```
+
+![実生成EPUBの表示例](assets/ruby-compatible.png)
+
+注意：通常の漢字と同様に扱いますが、フォントの字形まで固定する指定ではありません。
+
+[入力原稿](reference/ruby-compatible.txt) ／ [設定](reference/ruby-compatible.toml) ／ [実生成EPUB](reference/ruby-compatible.epub)
+
+実装：basics.rs / inline.rs。変換成功・警告0件。XML・ID・参照検査済み。
+
+### 異体字セレクタ付きのルビ
+
+分類：ルビ ／ 由来：青空文庫
+
+異体字を選ぶ符号を親文字と一緒に扱います。
+
+```text
+この葛󠄀城《かつらぎ》市。
+```
+
+![実生成EPUBの表示例](assets/ruby-variation.png)
+
+注意：異体字セレクタは画面上では見えない場合があります。対応フォントのある端末で字形も確認してください。
+
+[入力原稿](reference/ruby-variation.txt) ／ [設定](reference/ruby-variation.toml) ／ [実生成EPUB](reference/ruby-variation.epub)
+
+実装：basics.rs / inline.rs。変換成功・警告0件。XML・ID・参照検査済み。
+
 
 ## 傍点
 
@@ -2752,6 +2806,25 @@ format = "none"
 [入力原稿](reference/note-format-4.txt) ／ [設定](reference/note-format-4.toml) ／ [実生成EPUB](reference/note-format-4.epub)
 
 実装：context.rs。変換成功・警告0件。XML・ID・参照検査済み。
+
+### 注の先頭の傍点
+
+分類：脚注・文末注 ／ 由来：egword
+
+注番号分が余分に出力された傍点を補正します。
+
+```text
+本文[8]。
+[8] ほら《﹅﹅﹅﹅﹅﹅》話
+```
+
+![実生成EPUBの表示例](assets/note-initial-dots.png)
+
+注意：0.7.0以降。既知の字数条件に一致する場合の補正です。すべての点数の誤りを自動修正するものではありません。
+
+[入力原稿](reference/note-initial-dots.txt) ／ [設定](reference/note-initial-dots.toml) ／ [実生成EPUB](reference/note-initial-dots.epub)
+
+実装：dots.rs / notes.rs。変換成功・警告0件。XML・ID・参照検査済み。
 
 
 ## リスト・表

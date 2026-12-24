@@ -1,7 +1,7 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜検証記録</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 04</p><nav aria-label="章目次"><a href="#chapter-1">01　参照した実装と文書</a><a href="#chapter-2">02　自動確認の方法</a><a href="#chapter-3">03　既存テストと教材</a><a href="#chapter-4">04　表示例・画面例・PDF</a><a href="#chapter-5">05　この検証で保証しないこと</a><a href="#chapter-6">06　更新方法</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egword2EPUB_検証記録.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 04</div><p class="product">egword2EPUB</p><h1>検証記録</h1><p class="edition">0.7.1 ｜ 2026.12.24</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egword2EPUB_検証記録.pdf">印刷用PDF</a><a href="verification.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　参照した実装と文書</a><a href="#chapter-2">02　自動確認の方法</a><a href="#chapter-3">03　既存テストと教材</a><a href="#chapter-4">04　表示例・画面例・PDF</a><a href="#chapter-5">05　この検証で保証しないこと</a><a href="#chapter-6">06　更新方法</a></div><p>2026年12月18日 ／ 対象0.3.3 ／ ソース基準：<code>3a1a7e9857242a83aad51f8fc5fc0d7997e7485f</code>（初版は0.3.1・<code>1624778</code>で作成し、0.3.3で掲載例を再変換して確認）。</p>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜検証記録</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class=""><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / 04</p><nav aria-label="章目次"><a href="#chapter-1">01　参照した実装と文書</a><a href="#chapter-2">02　自動確認の方法</a><a href="#chapter-3">03　既存テストと教材</a><a href="#chapter-4">04　表示例・画面例・PDF</a><a href="#chapter-5">05　この検証で保証しないこと</a><a href="#chapter-6">06　更新方法</a></nav><div class="other"><a href="user-manual.html">操作マニュアル</a><a href="annotation-reference.html">対応注記リファレンス</a><a href="egword-preparation.html">egword Universal 2 事前編集ガイド</a><a href="verification.html">検証記録</a><a class="pill" href="egword2EPUB_検証記録.pdf">印刷用PDF</a><a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK 04</div><p class="product">egword2EPUB</p><h1>検証記録</h1><p class="edition">0.7.1 ｜ 2026.12.24</p><div class="hero-line"></div></header><div class="tools"><a class="pill" href="egword2EPUB_検証記録.pdf">印刷用PDF</a><a href="verification.md">編集用Markdown</a></div><div class="print-toc"><h2>目次</h2><a href="#chapter-1">01　参照した実装と文書</a><a href="#chapter-2">02　自動確認の方法</a><a href="#chapter-3">03　既存テストと教材</a><a href="#chapter-4">04　表示例・画面例・PDF</a><a href="#chapter-5">05　この検証で保証しないこと</a><a href="#chapter-6">06　更新方法</a></div><p>2026年12月24日 ／ 対象0.7.1 ／ ソース基準：<code>1f185f8c91499c1af1e877759e637492cfe0071c</code>。現行CLIで掲載例を再変換し、画面例を撮り直しました。</p>
 <h2 id="chapter-1">01　参照した実装と文書</h2>
 <p>SoraEPUBの操作マニュアルと対応注記完全リファレンス（ローカルのSoraEPUBリポジトリ内、0.9.4表記のHTML）を参照し、手順・入力例・出力例・注意・検証への導線を参考にしました。本文・画面・教材はegword2EPUB向けに作成しています。</p>
-<p>対象の版は<code>core</code>・<code>cli</code>・<code>desktop</code>・<code>wasm</code>のCargo.tomlで0.3.3を確認しました。0.1.0等の旧版番号を現行機能の版として使用していません。アプリ画面は<code>app/dist</code>の0.3.3表示を確認し、ローカルHTTP配信で撮影しました。</p>
+<p>対象の版は<code>core</code>・<code>cli</code>・<code>desktop</code>・<code>wasm</code>のCargo.tomlで0.7.1を確認しました。アプリ画面は<code>app/dist</code>の0.7.1表示を確認し、ローカルHTTP配信で撮影しました。0.4以降の作業画面、0.5の作業ファイル、0.6以降のルビ・組版・校正、0.7の書き出し整理と0.7.1の校正調整を本文へ反映しています。</p>
 <table>
 <thead>
 <tr>
@@ -57,6 +57,22 @@
 <td>コマンド変換</td>
 <td>cli/src/main.rs</td>
 </tr>
+<tr>
+<td>作業ファイル・再取り込み</td>
+<td>core/src/workfile.rs、app/src/main.ts、platform.ts</td>
+</tr>
+<tr>
+<td>章・ルビ・括弧の整理</td>
+<td>core/src/tidy.rs、app/src/tidy.ts</td>
+</tr>
+<tr>
+<td>傍点の補正・注記への変換</td>
+<td>core/src/dots.rs、notes.rs</td>
+</tr>
+<tr>
+<td>校正10項目・設定</td>
+<td>core/src/proof.rs、conftoml.rs、app/src/configform.ts</td>
+</tr>
 </tbody></table>
 <p>egword側の操作は、インストール済みegword Universal 2 2.4.7の同梱HTMLヘルプを参照しました。出典項目は事前編集ガイド末尾に記載しています。原稿の書き出し結果のすべてを実機で採取した検証とは区別しています。</p>
 <h2 id="chapter-2">02　自動確認の方法</h2>
@@ -64,11 +80,14 @@
 <p>各例では、変換の成功、期待したXHTML断片、想定した警告の有無を確認しました。EPUBのmimetypeが先頭かつ無圧縮であること、XHTML・OPF・コンテナXMLの整形式、ID重複、ローカルのリンク・画像の実在、リンク先のフラグメントIDを検査しています。別形式も同じCLIで変換してXML・リンク・警告を確認しますが、主例と同じ見た目・完全同一XHTMLになるという検査ではありません。</p>
 <p>正確な項目数・別形式数・各例の警告は<a href="verification.json">機械可読の検証記録</a>、分類別一覧は<a href="annotation-support.csv">CSV</a>を参照してください。リファレンス冒頭にも実行結果の件数を表示します。</p>
 <h2 id="chapter-3">03　既存テストと教材</h2>
-<p>既存の<code>cargo test -p egword_core</code>は50件成功、1件は既定で無視される記録更新用テストでした。egword形式の脚注・文末注は9件の既存テストで確認されています。これには相互リンク、セクションごとの連番、文書全体の連番、全角番号、別書式、見出し除去、参照不一致、同じ注への複数参照が含まれます。</p>
+<p><code>cargo test -p egword_core</code>は79件成功、1件は既定で無視される記録更新用テストでした。egword形式の脚注・文末注は11件の既存テストで確認されています。これには相互リンク、セクションごとの連番、文書全体の連番、全角番号、別書式、見出し除去、参照不一致、同じ注への複数参照に加え、注の先頭の傍点と注見出しの処理が含まれます。作業ファイル、章・ルビ・括弧の整理、校正の調整を含む既存テストも通過しています。</p>
+<p>リファレンスは133項目の主例と85件の別形式を検証しています。拡張漢字・互換漢字・異体字セレクタを含むルビ、注本文の先頭の余分な傍点を新たに掲載しました。警告例6項目は、警告を出すことを期待した例です。</p>
+<p>操作マニュアルに載せた校正の例はCLIの<code>--proof</code>でも確認しました。複数行の引用、地の文が続く引用末の句点、引用の言い切り、複数文の引用、注番号・ダーシ等の後続記号、設定による句点チェックの無効化の6例で、期待した指摘件数と一致しています。</p>
 <p>教材の<code>practice.txt</code>＋<code>practice.toml</code>＋<code>garden.svg</code>からCLIでEPUBを実生成し、警告0件、XML・ID・参照検査の成功を確認します。教材は創作で、egwordから実際に書き出して採取したファイルではありません。</p>
 <h2 id="chapter-4">04　表示例・画面例・PDF</h2>
 <p>注記の図は、実生成したEPUBから取り出したXHTMLと同じCSS・画像をChromeで描画したものです。アプリのプレビューと同様にHTMLとして解析します。比較のため描画画面を440×300px、本文の外側余白を18px、基準文字サイズを17pxにし、html・bodyの領域を画面に合わせています。紙面の画像はその頁の一部で、目次や注の後続頁まで一枚にまとめた図ではありません。すべての生成頁は各EPUBから確認できます。</p>
 <p>操作画面はローカルで配信したブラウザ版を1440×960pxで撮影し、実際のファイル選択・設定編集・変換・校正表示を使っています。ファイル選択のフォールバック経路を使うため、撮影用ブラウザではFile System Access APIを無効にしました。OSネイティブのダイアログ・メニューバー・WebViewの実機画像ではありません。</p>
+<p>整理機能の画面例には<code>tidy-before.txt</code>を使用します。章指定の挿入、ルビの範囲指定、誌名の仕分けを画面から反映し、それぞれ一度の取り消しで戻ることを確認します。読み込み時の傍点の自動変換も確認します。作業ファイルの全保存経路や、各OSのダイアログ操作をこの撮影で検証したという意味ではありません。</p>
 <p>PDFは同じHTMLの印刷用CSSから生成します。目次リンク、表、入力コード、表示例、ページ番号を含め、PDFの日本語テキストと代表頁の描画を点検します。PDFの「別形式」は開いた状態で印刷します。</p>
 <p>最終配色は利用者が選んだ「濃藍」です。主色<code>#1F3A60</code>、補助色<code>#5D6D83</code>、淡色<code>#EDF2F8</code>、本文色<code>#25364B</code>、背景色<code>#FBFCFE</code>で統一しています。掲載画面と実EPUBの表示例は、アプリや教材そのものの色を保っています。</p>
 <h2 id="chapter-5">05　この検証で保証しないこと</h2>

@@ -1,0 +1,22 @@
+egword2epub_work = 1
+app = "0.7.1"
+
+[text]
+name = "practice.txt"
+encoding = "utf-8"
+crlf = false
+
+[text.source]
+path = ""
+rel = "practice.txt"
+
+[images]
+path = ""
+rel = "."
+
+[config]
+name = "practice.toml"
+text = "writing_mode = \"vertical\"\nautolink = [\"url\", \"mail\"]\n\n[book]\ntitle = \"朝の庭\"\ntitle_file_as = \"あさのにわ\"\nlanguage = \"ja\"\nidentifier = \"urn:uuid:e061f393-72ac-4f49-8fd7-1a7e28827bc4\"\npublisher = \"庭の記録室\"\ndate = \"2026-12-18\"\ndescription = \"egword2EPUBの操作練習用の創作\"\n\n[[book.creators]]\nname = \"庭野 記録\"\nrole = \"aut\"\nfile_as = \"にわのきろく\"\n\n[notes.footnote]\nformat = \"※1\"\nlabel = \"脚注\"\nheading_lines = []\n\n[notes.endnote]\nformat = \"[1]\"\nlabel = \"文末注\"\nheading_lines = []\n\n[colophon]\nlines = [\"本書は操作練習用の創作です。\"]\n"
+
+[body]
+text = "［＃目次］\n［＃改ページ］\n［＃章：朝の庭］\n朝の庭［＃「朝の庭」は中見出し］\n　雨が上がり、紫陽花《あじさい》の葉に光が残った。庭の記録［＃「庭の記録」に傍点］は、まだ始まったばかりだ。\n　道の端で、名前の分からない花を見つけた※1。次の頁の［＃参照（record）：観察表］にも記しておこう。\n［＃図（garden.svg）入る：雨上がりの庭］\n※1 この作品と観察記録は操作練習用の創作です。\n［＃改ページ］\n［＃章：観察の記録］\n観察の記録［＃「観察の記録」は中見出し］\n［＃参照先：record］\n　記録は短い表にまとめた[1]。\n［＃ここから表、先頭行は見出し］\n項目\t内容\n天気\t雨のち晴れ\n場所\t朝の庭\n［＃ここで表終わり］\n[1] これらのデータは実在の調査結果ではありません。\n"

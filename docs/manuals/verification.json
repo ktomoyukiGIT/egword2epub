@@ -1,8 +1,8 @@
 {
-  "date": "2026-12-18",
-  "version": "0.3.3",
-  "commit": "3a1a7e9857242a83aad51f8fc5fc0d7997e7485f",
-  "entries": 129,
+  "date": "2026-12-24",
+  "version": "0.7.1",
+  "commit": "1f185f8c91499c1af1e877759e637492cfe0071c",
+  "entries": 133,
   "variants": 85,
   "results": [
     {
@@ -1066,6 +1066,34 @@
       "id": "bad-image",
       "page": "p001.xhtml",
       "warning": "警告 1 件（変換は済んでいます）：\n  p001.xhtml：画像が見つからない：missing.png",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-extended",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-compatible",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "ruby-variation",
+      "page": "p001.xhtml",
+      "warning": "",
+      "variants": [],
+      "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
+    },
+    {
+      "id": "note-initial-dots",
+      "page": "p002.xhtml",
+      "warning": "",
       "variants": [],
       "checks": "構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype"
     }

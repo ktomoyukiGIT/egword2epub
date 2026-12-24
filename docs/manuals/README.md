@@ -15,6 +15,8 @@
 
 [注記対応一覧CSV](annotation-support.csv) ／ [注記編集データJSON](catalog.json) ／ [機械可読の検証記録](verification.json) ／ [教材](samples/)
 
+今回の更新では、作業ファイルと再取り込み、章・ルビ・傍点・誌名の整理、校正10項目と0.7.1の引用処理を詳しくしました。[整理前の練習原稿](samples/tidy-before.txt)と[見本の作業ファイル](samples/practice.e2eproj)から新しい操作を試せます。
+
 リポジトリを手元に置けば、このフォルダの`index.html`をブラウザで開いてオフラインでも読めます。assets・reference・samplesとHTMLの相対位置を保ってください。主な章目次はJavaScriptなしでも利用できます。検索と狭い画面の目次開閉にはJavaScriptを使用します。
 
 教材の原稿・図版は本資料のために作成した創作です。egwordの実書き出し記録ではありません。画像はSVGで、すぐに練習できます。既存の`sample/`の漱石の原稿とは別の教材です。

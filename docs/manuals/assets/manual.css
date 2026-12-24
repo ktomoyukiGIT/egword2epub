@@ -4,3 +4,7 @@
 
 /* 濃藍：選定済み配色。HTMLと印刷版で共通の見出し色を使う。 */
 .hero h1,h2,h3,.product{color:var(--accent)}
+
+/* Keep the preparation guide title in two meaningful lines on its cover. */
+.hero h1 .title-line{display:block}
+.hero h1 .title-line:last-child{white-space:nowrap}

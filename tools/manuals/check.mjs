@@ -8,6 +8,7 @@ import {createRequire} from 'node:module';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const out=path.join(root,'docs/manuals');
+const entryCount=JSON.parse(await fs.readFile(path.join(out,'catalog.json'),'utf8')).length;
 const runtime=process.env.MANUAL_NODE_MODULES||path.join(os.homedir(),'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const req=createRequire(path.join(runtime,'__manuals__.cjs'));
 const {chromium}=req('playwright');
@@ -45,8 +46,8 @@ try{
       }
       if(slug==='annotation-reference'){
         await p.fill('#search','地付き揃え');
-        const matches=await p.locator('.entry:visible').count();assert(matches>0&&matches<129);
-        await p.click('#reset');assert.equal(await p.locator('.entry:visible').count(),129);
+        const matches=await p.locator('.entry:visible').count();assert(matches>0&&matches<entryCount);
+        await p.click('#reset');assert.equal(await p.locator('.entry:visible').count(),entryCount);
       }
       await p.screenshot({path:path.join(root,`tmp/manuals/final-${slug}-${width}.png`)});
       results.push({slug,width,...state});

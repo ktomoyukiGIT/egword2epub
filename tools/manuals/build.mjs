@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const out = path.join(root, 'docs/manuals');
 // 版の番号は core/Cargo.toml から
 const VERSION = (await fs.readFile(path.join(root, 'core/Cargo.toml'), 'utf8')).match(/^version = "([^"]+)"/m)[1];
+const pdfSelection = process.argv.find(arg=>arg.startsWith('--pdf='))?.slice(6).split(',');
 const runtime = process.env.MANUAL_NODE_MODULES || path.join(os.homedir(), '.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const req = createRequire(path.join(runtime, '__manuals__.cjs'));
 const { marked } = req('marked');
@@ -34,6 +35,7 @@ const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true, executablePath:process.env.MANUAL_CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', args:['--no-sandbox','--disable-gpu']});
 try {
   if (!process.argv.includes('--no-screenshots')) {
+    if (!process.argv.includes('--tidy-only')) {
     const p = await browser.newPage({viewport:{width:440,height:300}, deviceScaleFactor:2});
     for (const c of (process.argv.includes('--ui-only') ? [] : data)) {
       const xhtml = await fs.readFile(path.join(root,'tmp/manuals/render',c.id,c.page),'utf8');
@@ -92,6 +94,60 @@ try {
     await ui.locator('#problems-body tr').first().click();
     await ui.screenshot({path:path.join(out,'assets/problems.png')});
     await ui.close();
+    }
+    // New import-cleanup tools: photograph real dialogs and check apply/undo.
+    const tidy = await browser.newPage({viewport:{width:1440,height:960},deviceScaleFactor:1});
+    await tidy.addInitScript(()=> { delete window.showOpenFilePicker; delete window.showSaveFilePicker; delete window.showDirectoryPicker; });
+    await tidy.goto(base+'/app/dist/');
+    await tidy.locator('#version').filter({hasText:VERSION}).waitFor();
+    const workChooser=tidy.waitForEvent('filechooser');
+    await tidy.click('#btn-open');
+    await (await workChooser).setFiles(path.join(out,'samples/practice.e2eproj'));
+    await tidy.locator('#doc-name').filter({hasText:'practice.e2eproj'}).waitFor();
+    if(!(await tidy.locator('#cfg-label').innerText()).includes('practice.toml')) throw Error('Workfile did not restore its embedded configuration');
+    if(!(await tidy.locator('.cm-content').innerText()).includes('紫陽花')) throw Error('Workfile did not restore its body');
+    const chooser=tidy.waitForEvent('filechooser');
+    await tidy.click('#btn-open');
+    await (await chooser).setFiles(path.join(out,'samples/tidy-before.txt'));
+    await tidy.locator('.cm-content').filter({hasText:'意気消沈'}).waitFor();
+    const editor=()=>tidy.locator('.cm-content').innerText();
+    if(!(await editor()).includes('しとしと［＃「しとしと」に傍点］')) throw Error('Import did not normalize emphasis dots');
+    const openTool=async(name)=>{
+      // Refresh through the application's own command, so a preceding edit/undo's
+      // completion message cannot remain in a photo of a different operation.
+      await tidy.click('#btn-check');
+      const status=await tidy.locator('#status-msg').innerText();
+      if(!/^問題(?: \d+ 件|は見つかりませんでした)$/.test(status)) throw Error(`Unexpected status before ${name}: ${status}`);
+      await tidy.click('#btn-more');
+      await tidy.getByRole('menuitem',{name,exact:true}).click();
+      await tidy.locator('dialog[open]').waitFor();
+    };
+    await tidy.click('#btn-check');
+    await tidy.click('#btn-more');
+    await tidy.screenshot({path:path.join(out,'assets/more-menu.png')});
+    await tidy.keyboard.press('Escape');
+    await openTool('目次の頁から章を付ける…');
+    await tidy.screenshot({path:path.join(out,'assets/tidy-chapters.png')});
+    await tidy.getByRole('button',{name:'原稿に入れる',exact:true}).click();
+    if(!(await editor()).includes('［＃章：朝の庭］')) throw Error('Chapter tool did not insert a chapter');
+    await tidy.keyboard.press('Meta+z');
+    if((await editor()).includes('［＃章：朝の庭］')) throw Error('Chapter insertion did not undo');
+    await openTool('ルビの範囲を確かめる…');
+    await tidy.getByLabel('意気消沈《しょうちん》の親文字',{exact:true}).selectOption('2');
+    await tidy.screenshot({path:path.join(out,'assets/tidy-ruby.png')});
+    await tidy.getByRole('button',{name:'原稿に入れる',exact:true}).click();
+    if(!(await editor()).includes('意気｜消沈《しょうちん》')) throw Error('Ruby range tool did not add its range marker');
+    await tidy.keyboard.press('Meta+z');
+    if(!(await editor()).includes('意気消沈《しょうちん》')) throw Error('Ruby correction did not undo');
+    await openTool('《　》を誌名とルビに仕分ける…');
+    await tidy.locator('dialog[open] details').first().evaluate(d=>d.open=true);
+    await tidy.screenshot({path:path.join(out,'assets/tidy-brackets.png')});
+    await tidy.getByRole('button',{name:'原稿に入れる',exact:true}).click();
+    if(!(await editor()).includes('《《庭だより》》')) throw Error('Bracket tool did not disambiguate a periodical');
+    await tidy.keyboard.press('Meta+z');
+    if((await editor()).includes('《《庭だより》》')) throw Error('Bracket disambiguation did not undo');
+    await tidy.close();
+    console.log('Captured cleanup dialogs; import dots and chapter/ruby/bracket apply/undo checked');
   }
 
   const volumes = [
@@ -102,7 +158,10 @@ try {
   ];
   const links = volumes.map(([slug,title])=>`<a href="${slug}.html">${esc(title)}</a>`).join('');
   const pdfLink = (name)=>`<a class="pill" href="${name}">印刷用PDF</a>`;
-  const wrap = (title, no, content, toc, pdf, reference=false)=>`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜${esc(title)}</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class="${reference?'reference':''}"><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / ${no}</p><nav aria-label="章目次">${toc}</nav><div class="other">${links}${pdf?pdfLink(pdf):''}<a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK ${no}</div><p class="product">egword2EPUB</p><h1>${esc(title)}</h1><p class="edition">${VERSION} ｜ 2026.12.24</p><div class="hero-line"></div></header>${pdf?`<div class="tools">${pdfLink(pdf)}<a href="${volumes.find(v=>v[1]===title)?.[0]||'index'}.md">編集用Markdown</a></div>`:''}<div class="print-toc"><h2>目次</h2>${toc}</div>${content}<footer>egword2EPUB ${VERSION} ｜ 原稿から、一冊へ。<br>2026年12月24日版</footer></main></body></html>`;
+  const coverTitle = title=>title==='egword Universal 2 事前編集ガイド'
+    ? '<span class="title-line">egword Universal 2</span><span class="title-line">事前編集ガイド</span>'
+    : esc(title);
+  const wrap = (title, no, content, toc, pdf, reference=false)=>`<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>egword2EPUB｜${esc(title)}</title><link rel="stylesheet" href="assets/manual.css"><script src="assets/manual.js" defer></script></head><body class="${reference?'reference':''}"><a class="skip" href="#content">本文へ</a><header class="mobile"><a href="index.html">egword<span>2EPUB</span></a><button type="button" aria-expanded="false" aria-controls="sidebar" id="menu">目次</button></header><aside id="sidebar"><a class="brand" href="index.html">egword<span>2EPUB</span></a><p class="volume">GUIDEBOOK / ${no}</p><nav aria-label="章目次">${toc}</nav><div class="other">${links}${pdf?pdfLink(pdf):''}<a href="index.html">資料の入口へ</a></div></aside><main id="content"><header class="hero"><div class="eyebrow">MANUSCRIPT TO EPUB / GUIDEBOOK ${no}</div><p class="product">egword2EPUB</p><h1>${coverTitle(title)}</h1><p class="edition">${VERSION} ｜ 2026.12.24</p><div class="hero-line"></div></header>${pdf?`<div class="tools">${pdfLink(pdf)}<a href="${volumes.find(v=>v[1]===title)?.[0]||'index'}.md">編集用Markdown</a></div>`:''}<div class="print-toc"><h2>目次</h2>${toc}</div>${content}<footer>egword2EPUB ${VERSION} ｜ 原稿から、一冊へ。<br>2026年12月24日版</footer></main></body></html>`;
 
   // Searchable cards, with each example linked to the actual generated EPUB.
   const categories = [...new Set(data.map(c=>c.category))];
@@ -141,6 +200,7 @@ try {
   if (!process.argv.includes('--no-pdf')) {
   const p = await browser.newPage({viewport:{width:1280,height:900}});
   for (const [slug,title,no,pdf] of volumes) {
+    if(pdfSelection && !pdfSelection.includes(slug)) continue;
     await p.goto(`${base}/docs/manuals/${slug}.html`);
     await p.evaluate(async()=> { document.querySelectorAll('details').forEach(d=>d.open=true); document.querySelectorAll('img').forEach(i=>i.loading='eager'); await document.fonts.ready; await Promise.all(Array.from(document.images).map(i=>i.complete?Promise.resolve():new Promise(r=>{i.onload=r;i.onerror=r;}))); });
     await p.pdf({path:path.join(out,pdf),format:'A4',printBackground:true,displayHeaderFooter:true,

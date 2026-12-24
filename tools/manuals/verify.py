@@ -3,6 +3,7 @@
 from pathlib import Path
 import json
 import csv
+from datetime import datetime
 import subprocess
 import xml.etree.ElementTree as ET
 import zipfile
@@ -91,13 +92,21 @@ def main():
                             checks='構文変換・期待するXHTML断片・XML整形式・重複ID・ローカル参照・mimetype'))
     practice_warning = convert(SAMPLES/'practice.txt', SAMPLES/'practice.toml', SAMPLES/'practice.epub')
     assert not practice_warning, practice_warning
+    # Portable project sample: no user-specific absolute paths; body and config are embedded.
+    q = lambda s: json.dumps(s, ensure_ascii=False)
+    work = ('egword2epub_work = 1\napp = '+q(VERSION)+'\n\n[text]\nname = "practice.txt"\n'
+            'encoding = "utf-8"\ncrlf = false\n\n[text.source]\npath = ""\nrel = "practice.txt"\n\n'
+            '[images]\npath = ""\nrel = "."\n\n[config]\nname = "practice.toml"\ntext = '
+            +q((SAMPLES/'practice.toml').read_text(encoding='utf-8'))+'\n\n[body]\ntext = '
+            +q((SAMPLES/'practice.txt').read_text(encoding='utf-8'))+'\n')
+    (SAMPLES/'practice.e2eproj').write_text(work, encoding='utf-8')
     head = subprocess.check_output(['git','rev-parse','HEAD'], cwd=ROOT, text=True).strip()
-    data = dict(date='2026-12-18', version=VERSION, commit=head, entries=len(CASES),
+    data = dict(date=datetime.now().astimezone().date().isoformat(), version=VERSION, commit=head, entries=len(CASES),
                 variants=sum(len(c['variants']) for c in CASES), results=reports)
     (OUT/'verification.json').write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     (OUT/'catalog.json').write_text(json.dumps(CASES,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     with (OUT/'annotation-support.csv').open('w',encoding='utf-8-sig',newline='') as f:
-        w=csv.writer(f)
+        w=csv.writer(f, lineterminator="\n")
         w.writerow(['ID','分類','注記名','由来','入力例','効果','注意','実装','別形式数','検証'])
         for c in CASES:
             w.writerow([c['id'],c['category'],c['title'],c['origin'],c['text'],c['effect'],c['caution'],c['source'],len(c['variants']),'意図した警告' if c['warnings'] else '変換成功・警告0件'])
