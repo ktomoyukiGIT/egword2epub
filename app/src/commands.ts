@@ -72,7 +72,7 @@ export function menuSpec(commands: Record<string, Command>, isMac: boolean, rece
     c('file.images'), c('file.reloadImages'), c('file.config'), c('file.editConfig'), sep, c('file.export'), sep, c('file.drafts'), c('file.reveal'),
     ...(isMac ? [] : [sep, c('file.quit')])] });
   menus.push({ label: '編集', items: [{ ...c('edit.undo'), accel: 'CmdOrCtrl+Z' }, { ...c('edit.redo'), accel: 'Shift+CmdOrCtrl+Z' }, sep,
-    { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, sep, c('edit.find'), c('view.nextProblem'), c('view.prevProblem')] });
+    { role: 'cut' }, { role: 'copy' }, { role: 'paste' }, { role: 'selectAll' }, sep, c('edit.dots'), sep, c('edit.find'), c('view.nextProblem'), c('view.prevProblem')] });
   menus.push({ label: '注記', items: PALETTE.map((sec, si) => ({ label: sec.title, items: sec.items.map((it, ii) => ({
     id: palId(si, ii, it.key), label: it.label, accel: accel(it.key) })) })) });
   menus.push({ label: '表示', items: [c('view.check'), sep, c('view.split'), c('view.editorOnly'), c('view.previewOnly'), sep,

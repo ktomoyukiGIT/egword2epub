@@ -9,6 +9,7 @@ pub mod blocks;
 pub mod conftoml;
 pub mod context;
 pub mod convert;
+pub mod dots;
 pub mod editops;
 pub mod epub;
 pub mod explicit_notes;

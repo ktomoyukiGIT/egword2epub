@@ -108,3 +108,12 @@ fn same_number_referenced_twice() {
     let body = page(&b, "p001.xhtml");
     assert!(body.contains("id=\"gnref1\"") && body.contains("id=\"gnref1-2\""), "{}", body);
 }
+
+#[test]
+fn dots_at_the_head_of_a_note() {
+    // egword は、注の番号（「[1] 」の 4 字）の分だけ ﹅ を多く書き出す
+    let b = build("［＃章：一］\n　本文※1と文末[1]。\n※1 しとしと《﹅﹅﹅﹅﹅﹅﹅》降る。\n[1] ほら《﹅﹅﹅﹅﹅﹅》話。\n", "");
+    let notes = page(&b, "p002.xhtml");
+    assert!(notes.contains("<span class=\"bouten\">しとしと</span>降る") && notes.contains("<span class=\"bouten\">ほら</span>話"), "{}", notes);
+    assert!(messages(&b).is_empty(), "{:?}", messages(&b));
+}

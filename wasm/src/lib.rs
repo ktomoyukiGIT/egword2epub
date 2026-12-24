@@ -189,6 +189,10 @@ pub fn source_position(text: &str, from: u32, to: u32, needle: &str) -> Option<V
 
 #[wasm_bindgen] pub fn ruby(base: &str, reading: &str, prev: &str) -> String { editops::ruby(base, reading, prev) }
 
+/// ルビの形の傍点（《﹅﹅》）を傍点の注記に直す（[直したテキスト, 直した数, 残した数]）
+#[wasm_bindgen]
+pub fn dots_to_annotations(text: &str) -> JsValue { to_js(&egword_core::dots::dots_to_annotations(text)) }
+
 /// 飾りを付けた文字列とカーソルの位置（[文字列, 位置]）
 #[wasm_bindgen]
 pub fn decorate(name: &str, selection: &str) -> JsValue { to_js(&editops::decorate(name, selection)) }

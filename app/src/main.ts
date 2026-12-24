@@ -1174,6 +1174,24 @@ async function editAppearance() {
   store.set('appearance', JSON.stringify(appearance));
 }
 
+/** ルビの形の傍点（しとしと《﹅﹅﹅﹅》）を、すべて傍点の注記に直す */
+async function convertDots() {
+  const before = text();
+  const [after, done, left] = core.dots_to_annotations(before) as [string, number, number];
+  const rest = left ? `（${left} か所は、付ける文字が決められないのでそのまま）` : '';
+  if (!done) { await message('傍点のルビを注記に直す', left ? `直せる所がありませんでした${rest}。` : 'ルビの形の傍点（《﹅﹅﹅》）はありませんでした。'); return; }
+  // 変わった行だけを入れ替える（カーソルや表示の位置を保つ。行の数は変わらない）
+  const lines = after.split('\n');
+  const changes = before.split('\n').flatMap((l, i) => {
+    if (l === lines[i]) return [];
+    const at = view.state.doc.line(i + 1);
+    return [{ from: at.from, to: at.to, insert: lines[i] }];
+  });
+  view.dispatch({ changes, annotations: isolateHistory.of('full'), userEvent: 'input.dots' });
+  setStatus(`傍点 ${done} か所を注記に直しました${rest}。${isMac ? '⌘Z' : 'Ctrl+Z'} で戻せます`);
+  view.focus();
+}
+
 async function revealDoc() {
   if (platform.kind !== 'desktop' || !doc?.path) { await message(revealLabel(), '保存したテキストを開いているときに使えます。'); return; }
   (window as any).__TAURI__.core.invoke('reveal', { path: doc.path });
@@ -1201,6 +1219,7 @@ const COMMANDS: Record<string, Command> = {
   'edit.redo': { label: 'やり直す', run: () => { if (editorFocused() || !(document.activeElement instanceof HTMLInputElement || document.activeElement instanceof HTMLTextAreaElement)) redo(view); else document.execCommand('redo'); } },
   'edit.find': { label: '探す・置き換え…', run: () => openSearchPanel(view), key: 'Mod-f' },
   'edit.ruby': { label: 'ルビ…', run: () => perform({ t: 'ruby' }), key: 'Mod-r' },
+  'edit.dots': { label: '傍点のルビを注記に直す', run: convertDots },
   'view.check': { label: '調べる（問題の一覧を作り直す）', run: () => { convert(); if (isNarrow() && problems.length) showTab('problems'); }, key: 'Mod-k', keys: ['Mod-Shift-p'] },
   'view.nextProblem': { label: '次の問題', run: () => (searchPanelOpen(view.state) ? findNext(view) : stepProblem(1)), key: 'Mod-g' },
   'view.prevProblem': { label: '前の問題', run: () => (searchPanelOpen(view.state) ? findPrevious(view) : stepProblem(-1)), key: 'Mod-Shift-g' },
@@ -1348,6 +1367,8 @@ function wire() {
       cmd('file.saveWork', `本文・書誌・CSS・画像フォルダの場所を一つのファイル（.${WORK_EXT}）にまとめる`),
       { ...cmd('file.reimport', 'egword から書き出し直したテキストで、本文だけを入れ替える'), disabled: !work },
       cmd('file.exportBody', '本文だけをテキストに書き出す'),
+      { sep: true },
+      cmd('edit.dots', 'egword が書き出した「文字《﹅﹅》」を「文字［＃「文字」に傍点］」に'),
       { sep: true },
       cmd('file.saveAs'),
       cmd('file.drafts'),

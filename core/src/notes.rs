@@ -2,6 +2,7 @@
 
 use crate::blocks::*;
 use crate::context::{Context, NotesBlock};
+use crate::dots::trim_note_dots;
 use crate::inline::*;
 use crate::py::*;
 use std::collections::{HashMap, HashSet};
@@ -45,7 +46,10 @@ pub fn parse_notes(ctx: &mut Context, text: &str) -> HashMap<String, Vec<NoteEnt
         if block.is_none() {
             for s in &ctx.systems {
                 if let Some(mm) = s.entry_re.match_(l) {
-                    hit = Some((s.key.clone(), num(g(&mm, 1).unwrap()).to_string(), g(&mm, 2).unwrap_or("").to_string()));
+                    hit = Some((s.key.clone(), num(g(&mm, 1).unwrap()).to_string(), {
+                        let first = g(&mm, 2).unwrap_or("");
+                        trim_note_dots(first, l.chars().count() - first.chars().count())
+                    }));
                     break;
                 }
             }
