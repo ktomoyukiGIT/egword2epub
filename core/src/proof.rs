@@ -2,7 +2,7 @@
 //! 変換とは別に、テキストから怪しい所を探して「問題」の一覧に出す。テキストは書き換えない。
 //! 見ないところ：注記（［＃…］）とルビ（《…》）の中
 //!
-//! - 括弧の対：「」『』（）〔〕【】〈〉《》ではない括弧。段落（行）の中で見る。
+//! - 括弧の対：「」『』（）〔〕【】〈〉《》ではない括弧。何行にもわたる引用（詩・手紙）は、同じ頁の中で対にする。
 //!   段落の終わりで開いたままでも、次の段落が同じ括弧で始まるもの（段落をまたぐ会話）は出さない
 //! - 句読点の重なり：。。 、、 。、 、。
 //! - ｜のあと 20 字以内にルビ（《）がない
@@ -11,7 +11,8 @@
 //! - ダーシ（―）の続きが 3 字以上の奇数
 //! - 三点リーダ（…）の続きが奇数
 //! - 「！」「？」のすぐあとに字が続く（空き・閉じ括弧・！？の続き・句読点・行末は除く）
-//! - 閉じ括弧の直前の「、」と「。」（「。」」を残す流儀もあるので、別の項目）
+//! - 閉じ括弧の直前の「、」と「。」（別の項目）。
+//!   文を引いて言い切る「…。」、二つ以上の文や行にわたる引用の終わりの「。」は出さない
 //!
 //! 項目ごとに、設定ファイルの [proof] で切れる（`period_before_close = false` など）。
 //! ブラウザ版・デスクトップ版・コマンドで同じ設定から同じ指摘を出す
@@ -50,7 +51,7 @@ impl ProofOptions {
 
 const CLOSERS: &str = "」』）〕】〉》";
 /// 「！」「？」のあとに続いてよい字
-const AFTER_MARK_OK: &str = "！？‼⁇⁈⁉」』）〕】〉》”’〟、。，．…‥―・　 ";
+const AFTER_MARK_OK: &str = "！？‼⁇⁈⁉」』）〕】〉》”’〟、。，．…‥―—─–〜～：・※＊［[　 ";
 
 const PAIRS: [(char, char); 6] = [('「', '」'), ('『', '』'), ('（', '）'), ('〔', '〕'), ('【', '】'), ('〈', '〉')];
 
@@ -88,12 +89,80 @@ fn col(chars: &[char], i: usize) -> usize { chars[..i].iter().map(|c| c.len_utf1
 fn is_half_alnum(c: char) -> bool { c.is_ascii_alphanumeric() }
 fn is_full_alnum(c: char) -> bool { matches!(c, 'Ａ'..='Ｚ' | 'ａ'..='ｚ' | '０'..='９') }
 
+/// 行をまたぐ括弧の対を何行先まで探すか（詩や手紙の引用。離れすぎたものは、別々の書き損じとみる）
+const SPAN_LINES: usize = 60;
+
+/// 行の中で対にならなかった括弧を、同じ頁の中で、あとの行の閉じ括弧と対にする（何行にもわたる詩・手紙の引用）。
+/// 残ったものを指摘に加える
+fn brackets_across_lines(lines: &[&str], masked: &[Vec<char>], open_at_end: &[Vec<(char, usize)>],
+                         unopened: &[Vec<(char, usize)>], out: &mut Vec<Finding>) {
+    let first_char = |li: usize| masked.get(li).and_then(|n| n.iter().find(|c| !matches!(**c, '　' | ' ' | '\u{0}' | '\u{0C}')).copied());
+    let mut waiting: Vec<(usize, char, usize)> = Vec::new();
+    let mut unclosed: Vec<(usize, char, usize)> = Vec::new();
+    for li in 0..lines.len() {
+        // 頁が改まったら、待っている括弧はそこまで
+        if lines[li].contains('\u{0C}') || lines[li].trim_start().starts_with("［＃改") { unclosed.append(&mut waiting); }
+        // 同じ括弧で始まって、その行で閉じる段落（次の会話）があれば、前の括弧は閉じ忘れとみる
+        if let Some(c) = first_char(li) {
+            if !open_at_end[li].iter().any(|t| t.0 == c) && unopened[li].is_empty() {
+                let (gone, keep) = std::mem::take(&mut waiting).into_iter().partition(|w| w.1 == c);
+                waiting = keep;
+                unclosed.extend::<Vec<_>>(gone);
+            }
+        }
+        for &(o, i) in &unopened[li] {
+            match waiting.iter().rposition(|w| w.1 == o && li - w.0 <= SPAN_LINES) {
+                Some(k) => unclosed.extend(waiting.drain(k..).skip(1)),
+                None => {
+                    let close = PAIRS.iter().find(|p| p.0 == o).unwrap().1;
+                    out.push((li + 1, col(&masked[li], i), col(&masked[li], i + 1), format!("校正：閉じ括弧「{}」に対応する開き括弧がない", close)));
+                }
+            }
+        }
+        waiting.extend(open_at_end[li].iter().map(|&(o, i)| (li, o, i)));
+    }
+    unclosed.append(&mut waiting);
+    for (li, o, i) in unclosed {
+        // 次の段落が同じ括弧で始まるなら、段落をまたぐ会話として見ない
+        if first_char(li + 1) == Some(o) { continue; }
+        // 連ごとにかぎ括弧で始め、最後の連だけで閉じる詩：空きの行のあとが同じ括弧で始まり、その行で閉じない
+        let next_stanza = (li + 1..masked.len().min(li + 1 + SPAN_LINES)).take_while(|&k| !lines[k].contains('\u{0C}'))
+            .find(|&k| first_char(k).is_some() && first_char(k - 1).is_none());
+        if next_stanza.is_some_and(|k| first_char(k) == Some(o) && open_at_end[k].iter().any(|t| t.0 == o)) { continue; }
+        out.push((li + 1, col(&masked[li], i), col(&masked[li], i + 1), format!("校正：括弧「{}」が閉じていない", o)));
+    }
+}
+
+/// 「。」で終わってよい引用か。at は閉じ括弧の位置。
+/// かぎ括弧で、文を引いて言い切るもの（あとに「と」などが続かない）と、いくつかの文や行にわたるもの
+fn full_sentence_quote(m: &[char], at: usize) -> bool {
+    let close = m[at];
+    let Some(&(open, _)) = PAIRS.iter().find(|p| p.1 == close && matches!(close, '」' | '』')) else { return false };
+    let mut depth = 0;
+    let start = (0..at).rev().find(|&i| {
+        if m[i] == close { depth += 1; } else if m[i] == open { if depth == 0 { return true; } depth -= 1; }
+        false
+    });
+    let Some(start) = start else { return true };   // 前の行から続く引用
+    let inside = &m[start + 1..at - 1];
+    // 「。」の字そのものと、二つ以上の文
+    if inside.is_empty() || inside.iter().any(|c| matches!(c, '。' | '！' | '？')) { return true; }
+    // 地の文がそのまま続くか（「…。」と言った）。注の番号や、あとの文なら続かない
+    let rest: String = m[at + 1..].iter().filter(|c| **c != '\u{0}').collect();
+    let starts = |ps: &[&str]| ps.iter().any(|p| rest.starts_with(p));
+    !starts(&["と", "って", "は", "が", "を", "に", "の", "で", "など"])
+        || starts(&["ところ", "とにかく", "ともあれ", "とはいえ", "でも", "では", "が、", "にもかかわらず"])
+}
+
 pub fn proofread(text: &str) -> Vec<Finding> { proofread_with(text, &ProofOptions::default()) }
 
 pub fn proofread_with(text: &str, opts: &ProofOptions) -> Vec<Finding> {
     let lines: Vec<&str> = text.split('\n').collect();
     let masked: Vec<Vec<char>> = lines.iter().map(|l| mask(l)).collect();
     let mut out: Vec<Finding> = Vec::new();
+    // 行の中で対にならなかった括弧（開き括弧の種類, 位置）。あとで行をまたぐ対を見る
+    let mut open_at_end: Vec<Vec<(char, usize)>> = vec![vec![]; lines.len()];
+    let mut unopened: Vec<Vec<(char, usize)>> = vec![vec![]; lines.len()];
     for (li, m) in masked.iter().enumerate() {
         let ln = li + 1;
         // 括弧の対
@@ -110,18 +179,11 @@ pub fn proofread_with(text: &str, opts: &ProofOptions) -> Vec<Finding> {
                         }
                         stack.truncate(k);
                     } else {
-                        out.push((ln, col(m, i), col(m, i + 1), format!("校正：閉じ括弧「{}」に対応する開き括弧がない", c)));
+                        unopened[li].push((o, i));
                     }
                 }
             }
-            if !stack.is_empty() {
-                // 次の段落が同じ括弧で始まるなら、段落をまたぐ会話として見ない
-                let next_first = masked.get(li + 1).and_then(|n| n.iter().find(|c| **c != '　' && **c != ' ' && **c != '\u{0}').copied());
-                for &(oc, oi) in &stack {
-                    if next_first == Some(oc) { continue; }
-                    out.push((ln, col(m, oi), col(m, oi + 1), format!("校正：括弧「{}」がこの段落の中で閉じていない", oc)));
-                }
-            }
+            open_at_end[li] = stack;
         }
         // 句読点の重なり
         if opts.on("punct_double") {
@@ -193,11 +255,12 @@ pub fn proofread_with(text: &str, opts: &ProofOptions) -> Vec<Finding> {
             let (a, b) = (m[i], m[i + 1]);
             if !CLOSERS.contains(b) { continue; }
             let key = match a { '、' => "comma_before_close", '。' => "period_before_close", _ => continue };
-            if opts.on(key) {
+            if opts.on(key) && !(a == '。' && full_sentence_quote(m, i + 1)) {
                 out.push((ln, col(m, i), col(m, i + 2), format!("校正：閉じ括弧の前に「{}」がある（「{}{}」）", a, a, b)));
             }
         }
     }
+    if opts.on("brackets") { brackets_across_lines(&lines, &masked, &open_at_end, &unopened, &mut out); }
     // 行・字の順に（アプリの一覧とコマンドの出力を同じ並びにする）
     out.sort_by_key(|f| (f.0, f.1));
     out
@@ -244,14 +307,14 @@ mod tests {
         assert!(msgs("本当？［＃「本当」に傍点］　うそ").is_empty());
         // 閉じ括弧の前の句読点
         assert_eq!(msgs("「行こう、」"), vec!["校正：閉じ括弧の前に「、」がある（「、」」）"]);
-        assert_eq!(msgs("「行こう。」").len(), 1);
+        assert_eq!(msgs("「行こう。」と言った。").len(), 1);
         assert_eq!(msgs("（注。）").len(), 1);
         assert!(msgs("「行こう」。").is_empty());
     }
 
     #[test]
     fn options_turn_items_off() {
-        let t = "「行こう。」そうか…本当？うそ";
+        let t = "「行こう。」とそうか…本当？うそ";
         assert_eq!(msgs(t).len(), 3);
         let conf: toml::Table = "[proof]\nperiod_before_close = false\nellipsis = false\nunknown = false\n".parse().unwrap();
         let o = ProofOptions::from_config(&conf);
@@ -261,5 +324,35 @@ mod tests {
         // 既存の項目も切れる
         let o = ProofOptions { off: vec!["brackets".into(), "dash".into()] };
         assert!(proofread_with("「よし、と―――", &o).is_empty());
+    }
+
+    #[test]
+    fn quotes_over_lines() {
+        // 何行にもわたる詩・手紙の引用
+        assert!(msgs("「雨の朝に\n　庭へ出れば、\n\n　花が咲く……」\n　　——「庭の歌」").is_empty());
+        assert!(msgs("彼は笑って、「晴れた日に\n『海』へ行く」と言った。").is_empty());
+        // 頁をまたぐもの、あいだに別の会話があるものは、書き損じとみる
+        assert_eq!(msgs("「雨の朝に\n\u{0C}　庭へ」").len(), 2);
+        assert_eq!(msgs("「行こう\n彼は立った。\n「どこへ」\n　さあ」"),
+                   vec!["校正：括弧「「」が閉じていない", "校正：閉じ括弧「」」に対応する開き括弧がない"]);
+        // 連ごとに開き、最後だけで閉じる詩
+        assert!(msgs("「雨の朝に\n　庭へ出れば\n\n「晴れた日に\n　海へ行く」").is_empty());
+        assert_eq!(msgs("「雨の朝に\n　庭へ出れば\n\n「晴れた日」").len(), 1);
+        // 種類の違う括弧は対にしない
+        assert_eq!(msgs("「雨の\n　朝』").len(), 2);
+    }
+
+    #[test]
+    fn period_at_the_end_of_a_quotation() {
+        for t in ["彼は書いている。「雨が降っている。」庭は静かだ。", "「雨だ。傘がいる。」と言った。", "「雨の朝に\n　花が咲く。」と彼は書いた。",
+                  "「雨だ。」[1]", "彼は言った。「雨だ。」ところが晴れた。", "文の終わりには「。」の字を置く。"] {
+            assert!(msgs(t).is_empty(), "{} {:?}", t, msgs(t));
+        }
+        for t in ["「雨だ。」と言った。", "「雨だ。」［＃「雨だ」に傍点］って何。", "（雨だ。）"] { assert_eq!(msgs(t).len(), 1, "{}", t); }
+    }
+
+    #[test]
+    fn marks_followed_by_symbols() {
+        for t in ["なんと！——庭が", "（？〜一五五三）", "本当か？※1", "本当か？[1]そう"] { assert!(msgs(t).is_empty(), "{}", t); }
     }
 }
